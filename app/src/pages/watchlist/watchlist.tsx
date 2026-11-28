@@ -1,33 +1,272 @@
 import { useAuth0 } from "@auth0/auth0-react";
-import { ArrowDownRight, ArrowUpRight, Plus, Search, Star, X } from "lucide-react";
+import { Plus, Search, Star, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../components/ui/table";
+import {
+  getApiErrorMessage,
+  useAddWatchlistAssetMutation,
+  useCreateWatchlistMutation,
+  useGetAssetsQuery,
+  useGetWatchlistQuery,
+  useGetWatchlistsQuery,
+  useRemoveWatchlistAssetMutation,
+} from "../../redux/api/broker-api";
+import { useBrokerAccount } from "../../redux/api/use-broker-account";
 import NotAuthenticated from "../no-auth/not-authenticated";
-import { marketAssets } from "../markets/market-data";
 import "./watchlist.css";
 
 export default function Watchlist() {
-    const { isLoading, isAuthenticated, error } = useAuth0();
-    const [query, setQuery] = useState("");
-    const [watchedSymbols, setWatchedSymbols] = useState(() => marketAssets.map((asset) => asset.symbol));
-    const watchedAssets = useMemo(() => marketAssets.filter((asset) => watchedSymbols.includes(asset.symbol)), [watchedSymbols]);
-    const filteredAssets = watchedAssets.filter((asset) => `${asset.symbol} ${asset.name} ${asset.sector}`.toLowerCase().includes(query.trim().toLowerCase()));
-    const removeAsset = (symbol: string) => setWatchedSymbols((symbols) => symbols.filter((item) => item !== symbol));
-
-    if (isLoading) return <div className="auth-loading">Loading your workspace...</div>;
-    if (!isAuthenticated) return <NotAuthenticated />;
-    if (error) return <div className="auth-loading error-message">{error.message}</div>;
-
-    return (
-        <main className="watchlist-page">
-            <div className="watchlist-heading"><div><p className="eyebrow">Keep an eye on</p><h1>Watchlist</h1><p className="watchlist-subheading">Track the assets you are considering and spot the next move.</p></div><Button><Plus /> Add asset</Button></div>
-            <section className="watchlist-overview"><div><span>Watching</span><strong>{watchedAssets.length} assets</strong><small>Across technology and consumer markets</small></div><div><span>Gainers today</span><strong className="market-positive">{watchedAssets.filter((asset) => asset.positive).length}</strong><small>Assets moving higher</small></div><div><span>Watchlist move</span><strong className="market-positive">+$155.00</strong><small>Combined daily change</small></div></section>
-            <section className="watchlist-panel-large panel"><div className="watchlist-toolbar"><div><p className="eyebrow">Your assets</p><h2>Watched securities</h2></div><label className="watchlist-search"><Search /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search watchlist" aria-label="Search watchlist" /></label></div>
-                {filteredAssets.length > 0 ? <Table><TableHeader><TableRow><TableHead>Asset</TableHead><TableHead>Last price</TableHead><TableHead>Day change</TableHead><TableHead>Market cap</TableHead><TableHead>Sector</TableHead><TableHead /></TableRow></TableHeader><TableBody>{filteredAssets.map((asset) => { const ChangeIcon = asset.positive ? ArrowUpRight : ArrowDownRight; return <TableRow key={asset.symbol}><TableCell><Link className="watchlist-asset" to={`/markets/${asset.symbol}`}><span className="watchlist-logo"><Star /></span><span><strong>{asset.symbol}</strong><small>{asset.name}</small></span></Link></TableCell><TableCell><strong>{asset.price}</strong><small className="watchlist-subvalue">{asset.exchange}</small></TableCell><TableCell><span className={asset.positive ? "market-positive" : "market-negative"}><ChangeIcon /> {asset.changePercent}</span><small className="watchlist-subvalue">{asset.change}</small></TableCell><TableCell>{asset.marketCap}</TableCell><TableCell><span className="watchlist-sector">{asset.sector}</span></TableCell><TableCell><Button variant="ghost" size="icon-xs" aria-label={`Remove ${asset.symbol} from watchlist`} onClick={() => removeAsset(asset.symbol)}><X /></Button></TableCell></TableRow>; })}</TableBody></Table> : <div className="watchlist-empty"><Star /><strong>{query ? "No matching assets" : "Your watchlist is empty"}</strong><p>{query ? "Try another symbol or company name." : "Add assets from the markets page to start tracking them."}</p></div>}
-            </section>
-        </main>
+  const { isLoading, isAuthenticated, error: authError } = useAuth0();
+  const [query, setQuery] = useState("");
+  const [selectedSymbol, setSelectedSymbol] = useState("");
+  const [mutationError, setMutationError] = useState("");
+  const {
+    accountId,
+    isLoading: isLoadingAccount,
+    error: accountError,
+  } = useBrokerAccount();
+  const {
+    data: watchlists = [],
+    isLoading: isLoadingWatchlists,
+    error: watchlistsError,
+  } = useGetWatchlistsQuery(accountId ?? "", { skip: !accountId });
+  const watchlistSummary = watchlists[0];
+  const {
+    data: watchlist,
+    isLoading: isLoadingWatchlist,
+    error: watchlistDetailError,
+  } = useGetWatchlistQuery(
+    {
+      accountId: accountId ?? "",
+      watchlistId: watchlistSummary?.id ?? "",
+    },
+    { skip: !accountId || !watchlistSummary },
+  );
+  const {
+    data: assets = [],
+    isLoading: isLoadingAssets,
+    error: assetsError,
+  } = useGetAssetsQuery();
+  const [createWatchlist, { isLoading: isCreatingWatchlist }] =
+    useCreateWatchlistMutation();
+  const [addAsset, { isLoading: isAddingAsset }] =
+    useAddWatchlistAssetMutation();
+  const [removeAsset, { isLoading: isRemovingAsset }] =
+    useRemoveWatchlistAssetMutation();
+  const watchedAssets = useMemo(() => watchlist?.assets ?? [], [watchlist]);
+  const filteredAssets = useMemo(() => {
+    const filter = query.trim().toLowerCase();
+    return watchedAssets.filter((asset) =>
+      `${asset.symbol} ${asset.name} ${asset.exchange}`
+        .toLowerCase()
+        .includes(filter),
     );
+  }, [query, watchedAssets]);
+  const availableAssets = assets.filter(
+    (asset) => !watchedAssets.some((watched) => watched.symbol === asset.symbol),
+  );
+  const isMutating =
+    isCreatingWatchlist || isAddingAsset || isRemovingAsset;
+
+  if (isLoading) return <div className="auth-loading">Loading your workspace...</div>;
+  if (!isAuthenticated) return <NotAuthenticated />;
+  if (authError)
+    return <div className="auth-loading error-message">{authError.message}</div>;
+  if (isLoadingAccount)
+    return <div className="auth-loading">Loading brokerage account...</div>;
+  if (accountError)
+    return (
+      <div className="auth-loading error-message" role="alert">
+        {getApiErrorMessage(accountError)}
+      </div>
+    );
+  if (!accountId)
+    return (
+      <div className="auth-loading">
+        No brokerage account is available for this user.
+      </div>
+    );
+  if (isLoadingWatchlists || isLoadingAssets || isLoadingWatchlist)
+    return <div className="auth-loading">Loading watchlist...</div>;
+  if (watchlistsError || watchlistDetailError || assetsError)
+    return (
+      <div className="auth-loading error-message" role="alert">
+        {getApiErrorMessage(watchlistsError ?? watchlistDetailError ?? assetsError)}
+      </div>
+    );
+
+  const handleAddAsset = async () => {
+    setMutationError("");
+    if (!selectedSymbol) {
+      setMutationError("Select an asset to add.");
+      return;
+    }
+
+    try {
+      if (watchlist) {
+        await addAsset({
+          accountId,
+          watchlistId: watchlist.id,
+          symbol: selectedSymbol,
+        }).unwrap();
+      } else {
+        await createWatchlist({
+          accountId,
+          watchlist: { name: "My watchlist", symbols: [selectedSymbol] },
+        }).unwrap();
+      }
+      setSelectedSymbol("");
+    } catch (error) {
+      setMutationError(getApiErrorMessage(error));
+    }
+  };
+
+  const handleRemoveAsset = async (symbol: string) => {
+    if (!watchlist) return;
+    setMutationError("");
+    try {
+      await removeAsset({
+        accountId,
+        watchlistId: watchlist.id,
+        symbol,
+      }).unwrap();
+    } catch (error) {
+      setMutationError(getApiErrorMessage(error));
+    }
+  };
+
+  return (
+    <main className="watchlist-page">
+      <div className="watchlist-heading">
+        <div>
+          <p className="eyebrow">Keep an eye on</p>
+          <h1>Watchlist</h1>
+          <p className="watchlist-subheading">
+            Track assets in your brokerage watchlist.
+          </p>
+        </div>
+        <div className="watchlist-add-control">
+          <select
+            value={selectedSymbol}
+            onChange={(event) => setSelectedSymbol(event.target.value)}
+            aria-label="Asset to add"
+          >
+            <option value="">Select an asset</option>
+            {availableAssets.map((asset) => (
+              <option key={asset.id} value={asset.symbol}>
+                {asset.symbol} · {asset.name}
+              </option>
+            ))}
+          </select>
+          <Button
+            onClick={() => void handleAddAsset()}
+            disabled={!selectedSymbol || isMutating}
+          >
+            <Plus /> Add asset
+          </Button>
+        </div>
+      </div>
+      <section className="watchlist-overview">
+        <div>
+          <span>Watching</span>
+          <strong>{watchedAssets.length} assets</strong>
+          <small>{watchlist?.name ?? "No watchlist created yet"}</small>
+        </div>
+        <div>
+          <span>Market status</span>
+          <strong>{watchedAssets.filter((asset) => asset.tradable).length} tradable</strong>
+          <small>Based on broker asset data</small>
+        </div>
+        <div>
+          <span>Price movement</span>
+          <strong>Unavailable</strong>
+          <small>Quote data is not included in this API</small>
+        </div>
+      </section>
+      <section className="watchlist-panel-large panel">
+        <div className="watchlist-toolbar">
+          <div>
+            <p className="eyebrow">Your assets</p>
+            <h2>Watched securities</h2>
+          </div>
+          <label className="watchlist-search">
+            <Search />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search watchlist"
+              aria-label="Search watchlist"
+            />
+          </label>
+        </div>
+        {mutationError && (
+          <p className="error-message" role="alert">{mutationError}</p>
+        )}
+        {filteredAssets.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Asset</TableHead>
+                <TableHead>Last price</TableHead>
+                <TableHead>Exchange</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredAssets.map((asset) => (
+                <TableRow key={asset.id}>
+                  <TableCell>
+                    <Link className="watchlist-asset" to={`/markets/${asset.symbol}`}>
+                      <span className="watchlist-logo"><Star /></span>
+                      <span>
+                        <strong>{asset.symbol}</strong>
+                        <small>{asset.name}</small>
+                      </span>
+                    </Link>
+                  </TableCell>
+                  <TableCell>Unavailable</TableCell>
+                  <TableCell>{asset.exchange}</TableCell>
+                  <TableCell>{asset.tradable ? "Tradable" : "Not tradable"}</TableCell>
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Remove ${asset.symbol} from watchlist`}
+                      onClick={() => void handleRemoveAsset(asset.symbol)}
+                      disabled={isMutating}
+                    >
+                      <X />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <div className="watchlist-empty">
+            <Star />
+            <strong>
+              {query ? "No matching assets" : "Your watchlist is empty"}
+            </strong>
+            <p>
+              {query
+                ? "Try another symbol or company name."
+                : "Add assets above to start tracking them."}
+            </p>
+          </div>
+        )}
+      </section>
+    </main>
+  );
 }

@@ -55,10 +55,13 @@ export const BuySellModal = ({
     onConfirm,
 }: BuySellModalProps) => {
     const marketPrice = Number(asset.price.replace(/[^\d.]/g, ""));
+    const hasMarketPrice = Number.isFinite(marketPrice) && marketPrice > 0;
     const pricePerShare =
         orderType === "limit" && Number(limitPrice) > 0
             ? Number(limitPrice)
-            : marketPrice;
+            : hasMarketPrice
+              ? marketPrice
+              : 0;
     const numericQuantity = Number(quantity);
     const estimatedTotal = numericQuantity * pricePerShare;
     const validQuantity = Number.isFinite(numericQuantity) && numericQuantity > 0;
@@ -163,16 +166,24 @@ export const BuySellModal = ({
                     <dl className="trade-confirmation-details">
                         <div>
                             <dt>Price per share</dt>
-                            <dd>{currency.format(pricePerShare)}</dd>
+                            <dd>
+                                {orderType === "market" && !hasMarketPrice
+                                    ? "Market price"
+                                    : currency.format(pricePerShare)}
+                            </dd>
                         </div>
                         <div className="trade-confirmation-total">
                             <dt>Estimated total</dt>
-                            <dd>{currency.format(estimatedTotal)}</dd>
+                            <dd>
+                                {orderType === "market" && !hasMarketPrice
+                                    ? "Calculated at execution"
+                                    : currency.format(estimatedTotal)}
+                            </dd>
                         </div>
                     </dl>
 
                     <p className="trade-demo-notice">
-                        Demo mode: placing this order does not send it to a broker.
+                        Market orders execute at the available market price. Review your order before submitting.
                     </p>
 
                     <footer className="trade-confirmation-actions">

@@ -26,7 +26,7 @@ export const PriceChart = ({ asset, comparisonAssets = noComparisons, chartType 
   const priceLinesRef = useRef<ReturnType<ISeriesApi<SeriesType>["createPriceLine"]>[]>([]);
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current || asset.chart.length === 0) return;
 
     const container = containerRef.current;
     const chart = createChart(container, {
@@ -121,7 +121,7 @@ export const PriceChart = ({ asset, comparisonAssets = noComparisons, chartType 
 
   useEffect(() => {
     const chart = chartRef.current;
-    if (!chart) return;
+    if (!chart || asset.chart.length === 0) return;
 
     const visibleCandles: Record<ChartTimeRange, number> = {
       "1D": 1,
@@ -176,7 +176,15 @@ export const PriceChart = ({ asset, comparisonAssets = noComparisons, chartType 
     priceLinesRef.current = [];
   }, [clearDrawingSignal]);
 
-  return <div className="price-chart" ref={containerRef} aria-label={`${asset.symbol} price chart`} />;
+  return (
+    <div className="price-chart" ref={containerRef} aria-label={`${asset.symbol} price chart`}>
+      {asset.chart.length === 0 && (
+        <p className="chart-hint">
+          Price history is not included in the connected broker API.
+        </p>
+      )}
+    </div>
+  );
 };
 
 type ChartTimeRangeControlsProps = {

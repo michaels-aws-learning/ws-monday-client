@@ -1,7 +1,5 @@
 import { useAuth0 } from "@auth0/auth0-react";
 import {
-  ArrowDownRight,
-  ArrowUpRight,
   ChevronDown,
   Maximize2,
   Minimize2,
@@ -17,18 +15,8 @@ import type { FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "../../components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
-import {
-  ChartTimeRangeControls,
   PriceChart,
   comparisonColors,
-  type ChartTimeRange,
-  type ChartType,
 } from "../../components/markets/price-chart";
 import {
   BuySellModal,
@@ -38,7 +26,18 @@ import {
 } from "../../components/trading/buy-sell-modal";
 import { PreviousNav } from "../../components/previous/previous-nav";
 import NotAuthenticated from "../no-auth/not-authenticated";
-import { findAsset, marketAssets, type MarketAsset } from "./market-data";
+import {
+  getApiErrorMessage,
+  useCreateOrderMutation,
+  useAddWatchlistAssetMutation,
+  useCreateWatchlistMutation,
+  useGetAssetQuery,
+  useGetAssetsQuery,
+  useGetWatchlistQuery,
+  useGetWatchlistsQuery,
+} from "../../redux/api/broker-api";
+import { useBrokerAccount } from "../../redux/api/use-broker-account";
+import { toMarketAsset, type MarketAsset } from "./market-data";
 import "./markets.css";
 import "./chart-features.css";
 import "./chart-type-picker.css";
@@ -46,25 +45,43 @@ import "./chart-range.css";
 import "./chart-height.css";
 import "../../components/previous/previous-nav.css";
 
-const financials = [
-  ["Revenue", "$35.08B", "+94.2%"],
-  ["Net income", "$19.31B", "+168.0%"],
-  ["EPS", "$0.78", "+111.1%"],
-  ["Free cash flow", "$16.89B", "+70.4%"],
-];
-
-const chartTypes: { value: ChartType; label: string }[] = [
-  { value: "candlestick", label: "Candle" },
-  { value: "bar", label: "Bar" },
-  { value: "line", label: "Line" },
-  { value: "area", label: "Area" },
-  { value: "baseline", label: "Baseline" },
-  { value: "histogram", label: "Line + volume" },
-];
-
 export default function AssetDetail() {
   const { symbol = "NVDA" } = useParams();
   const { isLoading, isAuthenticated } = useAuth0();
+  const {
+    data: brokerAsset,
+    isLoading: isLoadingAsset,
+    error: assetError,
+  } = useGetAssetQuery(symbol);
+  const { data: brokerAssets = [] } = useGetAssetsQuery();
+  const {
+    accountId,
+    isLoading: isLoadingAccount,
+    error: accountError,
+  } = useBrokerAccount();
+  const {
+    data: watchlists = [],
+    isLoading: isLoadingWatchlists,
+    error: watchlistsError,
+  } = useGetWatchlistsQuery(accountId ?? "", { skip: !accountId });
+  const firstWatchlist = watchlists[0];
+  const {
+    data: watchlist,
+    isLoading: isLoadingWatchlist,
+    error: watchlistDetailError,
+  } = useGetWatchlistQuery(
+    {
+      accountId: accountId ?? "",
+      watchlistId: firstWatchlist?.id ?? "",
+    },
+    { skip: !accountId || !firstWatchlist },
+  );
+  const [createWatchlist, { isLoading: isCreatingWatchlist }] =
+    useCreateWatchlistMutation();
+  const [addWatchlistAsset, { isLoading: isAddingWatchlistAsset }] =
+    useAddWatchlistAssetMutation();
+  const [createOrder, { isLoading: isSubmittingOrder }] =
+    useCreateOrderMutation();
   const navigate = useNavigate();
   const chartPanelRef = useRef<HTMLElement>(null);
   const [search, setSearch] = useState("");
@@ -76,13 +93,16 @@ export default function AssetDetail() {
   const [limitPrice, setLimitPrice] = useState("");
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
   const [tradeNotice, setTradeNotice] = useState("");
+  const [tradeError, setTradeError] = useState("");
+  const [watchlistNotice, setWatchlistNotice] = useState("");
+  const [watchlistError, setWatchlistError] = useState("");
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState("");
-  const [chartType, setChartType] = useState<ChartType>("candlestick");
-  const [timeRange, setTimeRange] = useState<ChartTimeRange>("1M");
   const [comparisonAssets, setComparisonAssets] = useState<MarketAsset[]>([]);
-  const asset = findAsset(symbol);
-  const ChangeIcon = asset?.positive ? ArrowUpRight : ArrowDownRight;
+  const asset = brokerAsset ? toMarketAsset(brokerAsset) : undefined;
+  const isWatched = watchlist?.assets.some(
+    (watchlistAsset) => watchlistAsset.symbol === symbol,
+  ) ?? false;
 
   useEffect(() => {
     const syncFullscreenState = () => {
@@ -97,11 +117,19 @@ export default function AssetDetail() {
   if (isLoading)
     return <div className="auth-loading">Loading your workspace...</div>;
   if (!isAuthenticated) return <NotAuthenticated />;
+  if (isLoadingAsset)
+    return <div className="auth-loading">Loading asset details...</div>;
+  if (assetError)
+    return (
+      <div className="auth-loading error-message" role="alert">
+        {getApiErrorMessage(assetError)}
+      </div>
+    );
   if (!asset) return <div className="auth-loading">Asset not found.</div>;
 
   const handleAssetSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const nextAsset = marketAssets.find(
+    const nextAsset = brokerAssets.find(
       (item) => item.symbol === search.trim().toUpperCase(),
     );
     if (nextAsset) {
@@ -132,14 +160,61 @@ export default function AssetDetail() {
     setOrderType("market");
     setLimitPrice("");
     setTradeNotice("");
+    setTradeError("");
     setOrderSheetOpen(true);
   };
 
-  const handleTradeConfirmation = (order: TradeOrder) => {
+  const handleTradeConfirmation = async (order: TradeOrder) => {
     setTradeSide(null);
-    setTradeNotice(
-      `Demo ${order.side} order for ${order.quantity} ${order.symbol} confirmed. No live order was sent.`,
-    );
+    if (!accountId) {
+      setTradeError("A brokerage account is required before placing an order.");
+      return;
+    }
+
+    try {
+      const result = await createOrder({
+        accountId,
+        order: {
+          symbol: order.symbol,
+          qty: String(order.quantity),
+          side: order.side,
+          type: order.orderType,
+          time_in_force: "day",
+          ...(order.orderType === "limit"
+            ? { limit_price: String(order.pricePerShare) }
+            : {}),
+        },
+      }).unwrap();
+      setTradeNotice(
+        `Order submitted for ${order.quantity} ${order.symbol}. Order ID: ${result.id}.`,
+      );
+    } catch (error) {
+      setTradeError(getApiErrorMessage(error));
+    }
+  };
+
+  const handleAddToWatchlist = async () => {
+    if (!accountId || !asset) return;
+    setWatchlistNotice("");
+    setWatchlistError("");
+
+    try {
+      if (firstWatchlist) {
+        await addWatchlistAsset({
+          accountId,
+          watchlistId: firstWatchlist.id,
+          symbol: asset.symbol,
+        }).unwrap();
+      } else {
+        await createWatchlist({
+          accountId,
+          watchlist: { name: "My watchlist", symbols: [asset.symbol] },
+        }).unwrap();
+      }
+      setWatchlistNotice(`${asset.symbol} added to your watchlist.`);
+    } catch (error) {
+      setWatchlistError(getApiErrorMessage(error));
+    }
   };
 
   const activeComparisonAssets = comparisonAssets.filter(
@@ -147,9 +222,12 @@ export default function AssetDetail() {
   );
 
   const addComparisonAsset = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const comparisonAsset = findAsset(event.target.value);
+    const selectedAsset = brokerAssets.find(
+      (item) => item.symbol === event.target.value,
+    );
     event.target.value = "";
-    if (!comparisonAsset || comparisonAsset.symbol === asset.symbol) return;
+    if (!selectedAsset || selectedAsset.symbol === asset.symbol) return;
+    const comparisonAsset = toMarketAsset(selectedAsset);
 
     setComparisonAssets((current) =>
       current.some((item) => item.symbol === comparisonAsset.symbol)
@@ -178,10 +256,24 @@ export default function AssetDetail() {
             variant="outline"
             size="icon-sm"
             aria-label="Add to watchlist"
+            title={isWatched ? "Already in your watchlist" : "Add to watchlist"}
+            disabled={
+              !accountId ||
+              isWatched ||
+              isLoadingWatchlists ||
+              isLoadingWatchlist ||
+              isCreatingWatchlist ||
+              isAddingWatchlistAsset ||
+              Boolean(watchlistsError || watchlistDetailError)
+            }
+            onClick={() => void handleAddToWatchlist()}
           >
             <Star />
           </Button>
-          <Button onClick={() => openTradeTicket("buy")}>
+          <Button
+            onClick={() => openTradeTicket("buy")}
+            disabled={!accountId || isLoadingAccount || isSubmittingOrder}
+          >
             <Plus /> Trade {asset.symbol}
           </Button>
         </div>
@@ -190,30 +282,12 @@ export default function AssetDetail() {
         <div>
           <span className="asset-price-label">{asset.symbol} price</span>
           <strong className="asset-price">{asset.price}</strong>
-          <span
-            className={
-              asset.positive
-                ? "market-positive asset-change"
-                : "market-negative asset-change"
-            }
-          >
-            <ChangeIcon /> {asset.change} ({asset.changePercent}) today
+          <span className="asset-change-note">
+            Live quotes are not included in the connected API.
           </span>
         </div>
         <div className="chart-range">
-          <Button variant="ghost" size="xs">
-            1D
-          </Button>
-          <Button variant="ghost" size="xs">
-            1W
-          </Button>
-          <Button size="xs">1M</Button>
-          <Button variant="ghost" size="xs">
-            1Y
-          </Button>
-          <Button variant="ghost" size="xs">
-            ALL
-          </Button>
+          <span>Price history unavailable</span>
         </div>
       </section>
       <section className="detail-chart-panel" ref={chartPanelRef}>
@@ -228,32 +302,11 @@ export default function AssetDetail() {
             />
           </form>
           <div className="chart-tools">
-            <Select
-              value={chartType}
-              onValueChange={(value) =>
-                value && setChartType(value as ChartType)
-              }
-            >
-              <SelectTrigger
-                className="chart-type-select"
-                size="sm"
-                aria-label="Chart type"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="chart-type-menu">
-                {chartTypes.map((type) => (
-                  <SelectItem key={type.value} value={type.value}>
-                    {type.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
             <label className="chart-compare-select">
               <span className="sr-only">Compare with another asset</span>
-              <select value="" onChange={addComparisonAsset}>
+              <select value="" onChange={addComparisonAsset} disabled>
                 <option value="">Compare asset</option>
-                {marketAssets.map((comparisonAsset) => (
+                {brokerAssets.map((comparisonAsset) => (
                   <option
                     key={comparisonAsset.symbol}
                     value={comparisonAsset.symbol}
@@ -273,6 +326,7 @@ export default function AssetDetail() {
               className="trade-buy"
               size="xs"
               onClick={() => openTradeTicket("buy")}
+              disabled={!accountId || isLoadingAccount || isSubmittingOrder}
             >
               <Plus /> Buy
             </Button>
@@ -280,6 +334,7 @@ export default function AssetDetail() {
               className="trade-sell"
               size="xs"
               onClick={() => openTradeTicket("sell")}
+              disabled={!accountId || isLoadingAccount || isSubmittingOrder}
             >
               Sell
             </Button>
@@ -288,6 +343,7 @@ export default function AssetDetail() {
               variant="ghost"
               size="xs"
               onClick={() => setDrawingMode((active) => !active)}
+              disabled
             >
               <PencilRuler /> {drawingMode ? "Drawing" : "Draw level"}
             </Button>
@@ -296,6 +352,7 @@ export default function AssetDetail() {
               variant="ghost"
               size="xs"
               onClick={() => setClearDrawingSignal((signal) => signal + 1)}
+              disabled
             >
               Clear levels
             </Button>
@@ -358,18 +415,29 @@ export default function AssetDetail() {
         <PriceChart
           asset={asset}
           comparisonAssets={comparisonAssets}
-          chartType={chartType}
-          timeRange={timeRange}
           drawingMode={drawingMode}
           clearDrawingSignal={clearDrawingSignal}
         />
-        <ChartTimeRangeControls value={timeRange} onChange={setTimeRange} />
       </section>
-      {tradeNotice && (
-        <p className="trade-status" role="status">
-          {tradeNotice}
+      {accountError && (
+        <p className="trade-status error-message" role="alert">
+          {getApiErrorMessage(accountError)}
         </p>
       )}
+      {(watchlistsError || watchlistDetailError) && (
+        <p className="trade-status error-message" role="alert">
+          {getApiErrorMessage(watchlistsError ?? watchlistDetailError)}
+        </p>
+      )}
+      {!isLoadingAccount && !accountId && (
+        <p className="trade-status" role="status">
+          No brokerage account is available for this user.
+        </p>
+      )}
+      {tradeNotice && <p className="trade-status" role="status">{tradeNotice}</p>}
+      {tradeError && <p className="trade-status error-message" role="alert">{tradeError}</p>}
+      {watchlistNotice && <p className="trade-status" role="status">{watchlistNotice}</p>}
+      {watchlistError && <p className="trade-status error-message" role="alert">{watchlistError}</p>}
       {tradeSide && (
         <BuySellModal
           open={orderSheetOpen}
@@ -430,7 +498,7 @@ export default function AssetDetail() {
             </span>
             <span>
               <small>Day range</small>
-              <strong>$138.40–$143.25</strong>
+              <strong>Unavailable</strong>
             </span>
           </div>
         </section>
@@ -439,18 +507,12 @@ export default function AssetDetail() {
         <div className="section-title">
           <p className="eyebrow">Fundamentals</p>
           <h2>Latest financials</h2>
-          <Button variant="ghost" size="xs">
+          <Button variant="ghost" size="xs" disabled>
             Quarterly <ChevronDown />
           </Button>
         </div>
         <div className="financial-grid">
-          {financials.map(([label, value, change]) => (
-            <div key={label}>
-              <small>{label}</small>
-              <strong>{value}</strong>
-              <span className="market-positive">{change}</span>
-            </div>
-          ))}
+          <p>Financial statements are not included in the connected broker API.</p>
         </div>
         <div className="secure-note">
           <ShieldCheck /> Data shown is for research and informational purposes.

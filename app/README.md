@@ -2,6 +2,13 @@
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
+## Broker API configuration
+
+The client uses the broker API with an Auth0 bearer token. Set `VITE_API_BASE_URL`
+to the broker service root URL and `VITE_AUDIENCE` to the Auth0 API audience in
+`app/.env.local`. The deployment workflow reads these values from GitHub
+repository variables with the same names.
+
 Currently, two official plugins are available:
 
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)

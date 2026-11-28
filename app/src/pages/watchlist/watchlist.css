@@ -28,6 +28,21 @@
 .watchlist-heading .button svg {
   width: 14px;
 }
+.watchlist-add-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.watchlist-add-control select {
+  max-width: 260px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 11px;
+}
 .watchlist-overview {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -186,6 +201,13 @@
   }
   .watchlist-heading .button {
     flex: 0 0 auto;
+  }
+  .watchlist-add-control {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .watchlist-add-control select {
+    max-width: none;
   }
   .watchlist-overview {
     grid-template-columns: 1fr;

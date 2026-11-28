@@ -1,55 +1,96 @@
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { Link } from "react-router-dom";
+import {
+  getApiErrorMessage,
+  useGetPositionsQuery,
+  useGetTradingAccountQuery,
+} from "../../../redux/api/broker-api";
+import { useBrokerAccount } from "../../../redux/api/use-broker-account";
 import { Button } from "../../ui/button";
 
-const positions = [
-  ["NVDA", "24 shares", "$3,403.68", "+$126.48"],
-  ["AAPL", "10 shares", "$2,280.70", "+$14.20"],
-  ["VOO", "8 shares", "$4,188.80", "+$32.64"],
-];
+const currency = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+});
 
-export const PortfolioCard = () => (
-  <section className="panel positions-panel">
-    <div className="panel-heading">
-      <div>
-        <p className="eyebrow">Your investments</p>
-        <h2>Portfolio</h2>
-      </div>
-      <Button className="view-all" render={<Link to="/portfolio" />}>
-        View all <ChevronRight />
-      </Button>
-    </div>
-    <div className="position-list">
-      {positions.map(([ticker, shares, value, change]) => (
-        <div className="position-row" key={ticker}>
-          <div className="ticker-icon">{ticker[0]}</div>
-          <div className="position-name">
-            <strong>{ticker}</strong>
-            <span>{shares}</span>
-          </div>
-          <div className="sparkline" aria-hidden="true">
-            ↗
-          </div>
-          <div className="position-value">
-            <strong>{value}</strong>
-            <span className="positive-text">{change}</span>
-          </div>
-          <Button className="row-menu" aria-label={`${ticker} options`}>
-            <MoreHorizontal />
-          </Button>
+export const PortfolioCard = () => {
+  const {
+    account,
+    isLoading: isLoadingAccount,
+    error: accountError,
+  } = useBrokerAccount();
+  const {
+    data: positions = [],
+    isLoading: isLoadingPositions,
+    error: positionsError,
+  } = useGetPositionsQuery(account?.id ?? "", { skip: !account?.id });
+  const {
+    data: tradingAccount,
+    isLoading: isLoadingTradingAccount,
+    error: tradingAccountError,
+  } = useGetTradingAccountQuery(account?.id ?? "", { skip: !account?.id });
+  const cashValue = Number(tradingAccount?.cash ?? 0);
+  const error = accountError ?? positionsError ?? tradingAccountError;
+  const isLoading =
+    isLoadingAccount || isLoadingPositions || isLoadingTradingAccount;
+
+  return (
+    <section className="panel positions-panel">
+      <div className="panel-heading">
+        <div>
+          <p className="eyebrow">Your investments</p>
+          <h2>Portfolio</h2>
         </div>
-      ))}
-    </div>
-    <div className="cash-row">
-      <div className="ticker-icon cash-icon">$</div>
-      <div className="position-name">
-        <strong>Cash</strong>
-        <span>Available to invest</span>
+        <Button className="view-all" render={<Link to="/portfolio" />}>
+          View all <ChevronRight />
+        </Button>
       </div>
-      <div className="position-value">
-        <strong>$4,280.45</strong>
-        <span>22.4% of portfolio</span>
+      {isLoading ? (
+        <p role="status">Loading positions...</p>
+      ) : error ? (
+        <p className="error-message" role="alert">{getApiErrorMessage(error)}</p>
+      ) : !account ? (
+        <p>No brokerage account is available.</p>
+      ) : positions.length ? (
+        <div className="position-list">
+          {positions.slice(0, 3).map((position) => {
+            const change = Number(position.unrealized_intraday_pl);
+            return (
+              <div className="position-row" key={position.asset_id}>
+                <div className="ticker-icon">{position.symbol[0]}</div>
+                <div className="position-name">
+                  <strong>{position.symbol}</strong>
+                  <span>{Number(position.qty).toLocaleString()} shares</span>
+                </div>
+                <div className="sparkline" aria-hidden="true">
+                  {change >= 0 ? "↗" : "↘"}
+                </div>
+                <div className="position-value">
+                  <strong>{currency.format(Number(position.market_value))}</strong>
+                  <span className={change >= 0 ? "positive-text" : "negative-text"}>
+                    {currency.format(change)}
+                  </span>
+                </div>
+                <Button className="row-menu" aria-label={`${position.symbol} options`} disabled>
+                  <MoreHorizontal />
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p>No open positions.</p>
+      )}
+      <div className="cash-row">
+        <div className="ticker-icon cash-icon">$</div>
+        <div className="position-name">
+          <strong>Estimated cash</strong>
+          <span>Equity less open position value</span>
+        </div>
+        <div className="position-value">
+          <strong>{currency.format(cashValue)}</strong>
+        </div>
       </div>
-    </div>
-  </section>
-);
+    </section>
+  );
+};

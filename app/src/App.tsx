@@ -7,9 +7,49 @@ import { useAuth0 } from "@auth0/auth0-react";
 import NotAuthenticated from "./pages/no-auth/not-authenticated";
 import { Layout } from "./components/layout/layout";
 import { PreviousNavigationProvider } from "./components/previous/previous-navigation";
+import { setAccessTokenProvider } from "./redux/api/base-service";
+
+const CONSENT_REDIRECT_KEY = "auth0-consent-redirect";
+const INTERACTIVE_ERRORS = new Set([
+  "consent_required",
+  "login_required",
+  "interaction_required",
+]);
 
 function App() {
-  const { isLoading, isAuthenticated, logout, user } = useAuth0();
+  const {
+    isLoading,
+    isAuthenticated,
+    logout,
+    user,
+    getAccessTokenSilently,
+    loginWithRedirect,
+  } = useAuth0();
+
+  setAccessTokenProvider(async () => {
+    const authorizationParams = { audience: import.meta.env.VITE_AUDIENCE };
+    try {
+      const token = await getAccessTokenSilently({ authorizationParams });
+      sessionStorage.removeItem(CONSENT_REDIRECT_KEY);
+      return token;
+    } catch (error) {
+      // Silent auth can't show the consent/login screen; do it interactively,
+      // but only once per session to avoid a redirect loop.
+      const code = (error as { error?: string })?.error;
+      if (
+        code &&
+        INTERACTIVE_ERRORS.has(code) &&
+        !sessionStorage.getItem(CONSENT_REDIRECT_KEY)
+      ) {
+        sessionStorage.setItem(CONSENT_REDIRECT_KEY, "1");
+        await loginWithRedirect({
+          authorizationParams,
+          appState: { returnTo: window.location.pathname },
+        });
+      }
+      throw error;
+    }
+  });
 
   if (isLoading)
     return <div className="auth-loading">Loading your workspace...</div>;

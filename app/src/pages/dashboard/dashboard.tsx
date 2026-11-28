@@ -22,13 +22,20 @@ export default function Dashboard() {
       <div className="page-wrap">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">Tuesday, November 19, 2024</p>
+            <p className="eyebrow">
+              {new Date().toLocaleDateString("en-US", {
+                weekday: "long",
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
+            </p>
             <h1>
               Good morning, {user?.name} <span>✦</span>
             </h1>
             <p className="subheading">Here&apos;s your financial pulse.</p>
           </div>
-          <Button className="deposit-button">
+          <Button className="deposit-button" disabled>
             <span aria-hidden="true">+</span> Add funds
           </Button>
         </div>
