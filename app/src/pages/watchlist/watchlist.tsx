@@ -1,6 +1,6 @@
 import { useAuth0 } from "@auth0/auth0-react";
 import { Plus, Search, Star, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -25,11 +25,16 @@ import { useBrokerAccount } from "../../redux/api/use-broker-account";
 import NotAuthenticated from "../no-auth/not-authenticated";
 import "./watchlist.css";
 
+const DEFAULT_WATCHLIST_NAME = "My watchlist";
+
 export default function Watchlist() {
   const { isLoading, isAuthenticated, error: authError } = useAuth0();
   const [query, setQuery] = useState("");
   const [selectedSymbol, setSelectedSymbol] = useState("");
   const [mutationError, setMutationError] = useState("");
+  const [newWatchlistName, setNewWatchlistName] = useState(
+    DEFAULT_WATCHLIST_NAME,
+  );
   const {
     accountId,
     isLoading: isLoadingAccount,
@@ -87,7 +92,7 @@ export default function Watchlist() {
   if (accountError)
     return (
       <div className="auth-loading error-message" role="alert">
-        {getApiErrorMessage(accountError)}
+        Couldn't load your brokerage account: {getApiErrorMessage(accountError)}
       </div>
     );
   if (!accountId)
@@ -96,12 +101,14 @@ export default function Watchlist() {
         No brokerage account is available for this user.
       </div>
     );
-  if (isLoadingWatchlists || isLoadingAssets || isLoadingWatchlist)
+  // Only the watchlists list gates the page. The detail and asset catalog
+  // requests report their errors inline so the create flow is always reachable.
+  if (isLoadingWatchlists)
     return <div className="auth-loading">Loading watchlist...</div>;
-  if (watchlistsError || watchlistDetailError || assetsError)
+  if (watchlistsError)
     return (
       <div className="auth-loading error-message" role="alert">
-        {getApiErrorMessage(watchlistsError ?? watchlistDetailError ?? assetsError)}
+        Couldn't load your watchlists: {getApiErrorMessage(watchlistsError)}
       </div>
     );
 
@@ -112,24 +119,83 @@ export default function Watchlist() {
       return;
     }
 
+    if (!watchlist) return;
+
     try {
-      if (watchlist) {
-        await addAsset({
-          accountId,
-          watchlistId: watchlist.id,
-          symbol: selectedSymbol,
-        }).unwrap();
-      } else {
-        await createWatchlist({
-          accountId,
-          watchlist: { name: "My watchlist", symbols: [selectedSymbol] },
-        }).unwrap();
-      }
+      await addAsset({
+        accountId,
+        watchlistId: watchlist.id,
+        symbol: selectedSymbol,
+      }).unwrap();
       setSelectedSymbol("");
     } catch (error) {
       setMutationError(getApiErrorMessage(error));
     }
   };
+
+  const handleCreateWatchlist = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setMutationError("");
+    const name = newWatchlistName.trim();
+    if (!name) {
+      setMutationError("Enter a name for your watchlist.");
+      return;
+    }
+
+    try {
+      await createWatchlist({
+        accountId,
+        watchlist: { name, symbols: [] },
+      }).unwrap();
+      setNewWatchlistName(DEFAULT_WATCHLIST_NAME);
+    } catch (error) {
+      setMutationError(getApiErrorMessage(error));
+    }
+  };
+
+  if (!watchlistSummary)
+    return (
+      <main className="watchlist-page">
+        <div className="watchlist-heading">
+          <div>
+            <p className="eyebrow">Keep an eye on</p>
+            <h1>Watchlist</h1>
+            <p className="watchlist-subheading">
+              Track assets in your brokerage watchlist.
+            </p>
+          </div>
+        </div>
+        <section className="watchlist-panel-large panel">
+          <div className="watchlist-empty">
+            <Star />
+            <strong>You don't have a watchlist yet</strong>
+            <p>Create one to start tracking assets.</p>
+            <form
+              className="watchlist-create-form"
+              onSubmit={(event) => void handleCreateWatchlist(event)}
+            >
+              <Input
+                value={newWatchlistName}
+                onChange={(event) => setNewWatchlistName(event.target.value)}
+                placeholder="Watchlist name"
+                aria-label="Watchlist name"
+                maxLength={64}
+              />
+              <Button
+                type="submit"
+                disabled={!newWatchlistName.trim() || isCreatingWatchlist}
+              >
+                <Plus />
+                {isCreatingWatchlist ? "Creating..." : "Create watchlist"}
+              </Button>
+            </form>
+            {mutationError && (
+              <p className="error-message" role="alert">{mutationError}</p>
+            )}
+          </div>
+        </section>
+      </main>
+    );
 
   const handleRemoveAsset = async (symbol: string) => {
     if (!watchlist) return;
@@ -160,8 +226,15 @@ export default function Watchlist() {
             value={selectedSymbol}
             onChange={(event) => setSelectedSymbol(event.target.value)}
             aria-label="Asset to add"
+            disabled={isLoadingAssets || Boolean(assetsError)}
           >
-            <option value="">Select an asset</option>
+            <option value="">
+              {isLoadingAssets
+                ? "Loading assets..."
+                : assetsError
+                  ? "Assets unavailable"
+                  : "Select an asset"}
+            </option>
             {availableAssets.map((asset) => (
               <option key={asset.id} value={asset.symbol}>
                 {asset.symbol} · {asset.name}
@@ -180,7 +253,7 @@ export default function Watchlist() {
         <div>
           <span>Watching</span>
           <strong>{watchedAssets.length} assets</strong>
-          <small>{watchlist?.name ?? "No watchlist created yet"}</small>
+          <small>{watchlist?.name ?? watchlistSummary.name}</small>
         </div>
         <div>
           <span>Market status</span>
@@ -212,7 +285,21 @@ export default function Watchlist() {
         {mutationError && (
           <p className="error-message" role="alert">{mutationError}</p>
         )}
-        {filteredAssets.length > 0 ? (
+        {/* An empty watchlist already shows its own empty state; don't add an
+            asset-catalog error on top of it. */}
+        {assetsError && watchedAssets.length > 0 && (
+          <p className="error-message" role="alert">
+            Couldn't load the asset list: {getApiErrorMessage(assetsError)}
+          </p>
+        )}
+        {isLoadingWatchlist ? (
+          <p role="status">Loading watchlist assets...</p>
+        ) : watchlistDetailError ? (
+          <p className="error-message" role="alert">
+            Couldn't load "{watchlistSummary.name}":{" "}
+            {getApiErrorMessage(watchlistDetailError)}
+          </p>
+        ) : filteredAssets.length > 0 ? (
           <Table>
             <TableHeader>
               <TableRow>

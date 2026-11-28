@@ -73,8 +73,15 @@ export const WatchlistCard = () => {
             </Link>
           ))}
         </div>
-      ) : (
+      ) : watchlistSummary ? (
         <p>No assets in your watchlist yet.</p>
+      ) : (
+        <div className="watchlist-card-empty">
+          <p>You don't have a watchlist yet.</p>
+          <Button size="sm" render={<Link to="/watchlist" />}>
+            Create watchlist
+          </Button>
+        </div>
       )}
     </section>
   );
