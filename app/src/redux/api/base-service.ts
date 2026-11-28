@@ -1,108 +1,80 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable @typescript-eslint/no-unused-vars */
+import { fetchBaseQuery, type BaseQueryFn, type FetchArgs, type FetchBaseQueryError } from "@reduxjs/toolkit/query";
 
-import type { IRequest } from "../types/IRequest";
+type AccessTokenProvider = () => Promise<string | undefined>;
 
-export default abstract class BaseService {
-  private static token: string;
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "");
+const rawBaseQuery = fetchBaseQuery({
+  baseUrl: apiBaseUrl ? `${apiBaseUrl}/` : "",
+});
 
-  constructor(_token: string) {
-    BaseService.token = _token;
-  }
-  static async GetData(
-    endpointUrl: string,
-    _httpReqObj?: Omit<IRequest, "method" | "body">
-  ): Promise<any> {
-    const options = {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.token}`,
-      },
+let accessTokenProvider: AccessTokenProvider | undefined;
+
+export const setAccessTokenProvider = (provider: AccessTokenProvider) => {
+  accessTokenProvider = provider;
+};
+
+const configurationError = (error: string): FetchBaseQueryError => ({
+  status: "CUSTOM_ERROR",
+  error,
+});
+
+const baseService: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = async (args, api, extraOptions) => {
+  if (!apiBaseUrl) {
+    return {
+      error: configurationError("VITE_API_BASE_URL is not configured."),
     };
-
-    return await fetch(endpointUrl, options)
-      .then((response) => response.json())
-      .then((data) => {
-        return data;
-      })
-      .catch((error) => {
-        console.error(error);
-      });
   }
 
-  static async PostData(
-    endpointUrl: string,
-    body: any,
-    _httpReqObj?: Omit<IRequest, "method" | "body">
-  ): Promise<any> {
-    const options = {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.token}`,
-      },
-      body: JSON.stringify(body),
+  console.log("accessTokenProvider", accessTokenProvider);
+
+  if (!accessTokenProvider) {
+    return {
+      error: configurationError("The API access token provider is not configured."),
     };
-
-    return await fetch(endpointUrl, options)
-      .then((response) => {
-        const result = response.json();
-        return result;
-      })
-      .then((data) => {
-        console.log("post response body", data);
-        return data;
-      })
-      .catch((error) => {
-        console.error("post error:", error);
-      });
   }
 
-  static async PutData(
-    endpointUrl: string,
-    body: any,
-    _httpReqObj?: Omit<IRequest, "method" | "body">
-  ): Promise<any> {
-    const options = {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.token}`,
-      },
-      body: JSON.stringify(body),
+  let token: string | undefined;
+  try {
+    token = await accessTokenProvider();
+  } catch (error) {
+    return {
+      error: configurationError(
+        error instanceof Error
+          ? `Unable to get an API access token: ${error.message}`
+          : "Unable to get an API access token.",
+      ),
     };
-
-    return await fetch(endpointUrl, options)
-      .then((response) => response.json())
-      .then((data) => {
-        return data;
-      })
-      .catch((error) => {
-        console.error(error);
-      });
   }
 
-  static async DeleteData(
-    endpointUrl: string,
-    _httpReqObj?: Omit<IRequest, "method" | "body">
-  ): Promise<any> {
-    const options = {
-      method: "DELETE",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.token}`,
-      },
-      next: { revalidate: 60 },
+  if (!token) {
+    return {
+      error: configurationError("The API access token is empty."),
     };
-
-    return await fetch(endpointUrl, options)
-      .then((response) => response.json())
-      .then((data) => {
-        return data;
-      })
-      .catch((error) => {
-        console.error(error);
-      });
   }
-}
+
+  const request: FetchArgs =
+    typeof args === "string" ? { url: args } : { ...args };
+  const headers = new Headers();
+  if (request.headers instanceof Headers) {
+    request.headers.forEach((value, name) => headers.set(name, value));
+  } else if (Array.isArray(request.headers)) {
+    for (const pair of request.headers) {
+      const name = pair[0];
+      const value = pair[1];
+      if (name && value) headers.set(name, value);
+    }
+  } else if (request.headers) {
+    Object.entries(request.headers).forEach(([name, value]) => {
+      if (typeof value === "string") headers.set(name, value);
+    });
+  }
+  headers.set("Authorization", `Bearer ${token}`);
+
+  return rawBaseQuery({ ...request, headers }, api, extraOptions);
+};
+
+export default baseService;

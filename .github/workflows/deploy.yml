@@ -41,6 +41,8 @@ jobs:
           NODE_ENV: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
           VITE_AUTH0_DOMAIN: ${{ github.ref == 'refs/heads/main' && vars.VITE_AUTH0_PROD_DOMAIN || vars.VITE_AUTH0_DEV_DOMAIN }}
           VITE_AUTH0_CLIENT_ID: ${{ github.ref == 'refs/heads/main' && vars.VITE_AUTH0_PROD_CLIENT_ID || vars.VITE_AUTH0_DEV_CLIENT_ID }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_AUDIENCE: ${{ vars.VITE_AUDIENCE }}
         
         run: |
           npm ci
@@ -58,7 +60,7 @@ jobs:
     needs: build
 
     # Required so GitHub can issue an OIDC token that AWS will trust
-    permissions:
+    permissions: 
       id-token: write
       contents: read
 
