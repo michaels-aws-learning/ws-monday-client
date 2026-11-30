@@ -3,39 +3,29 @@ import Dashboard from "../pages/dashboard/dashboard";
 import Markets from "../pages/markets/markets";
 import AssetDetail from "../pages/markets/asset-detail";
 import ChartPopup from "../pages/markets/chart-popup";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import Portfolio from "../pages/portfolio/portfolio";
+import PositionDetail from "../pages/portfolio/position-detail";
 import Watchlist from "../pages/watchlist/watchlist";
+import Activity from "../pages/activity/activity";
+import Account from "../pages/account/account";
+import Settings from "../pages/settings/settings";
 
 export const Routing = () => {
   return (
     <>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        {/* Onboarded users who land on /onboarding go to the dashboard. */}
+        <Route path="/onboarding" element={<Navigate to="/" replace />} />
         <Route path="/markets" element={<Markets />} />
         <Route path="/markets/:symbol/chart" element={<ChartPopup />} />
         <Route path="/markets/:symbol" element={<AssetDetail />} />
         <Route path="/watchlist" element={<UserProtectedRoute><Watchlist /></UserProtectedRoute>} />
-        <Route
-          path="/settings"
-          element={
-            <UserProtectedRoute>
-              <div className="page-content">
-                <h1>Settings</h1>
-              </div>
-            </UserProtectedRoute>
-          }
-        />
-        <Route
-          path="/profile"
-          element={
-            <UserProtectedRoute>
-              <div className="page-content">
-                <h1>Profile</h1>
-              </div>
-            </UserProtectedRoute>
-          }
-        />
+        <Route path="/activity" element={<UserProtectedRoute><Activity /></UserProtectedRoute>} />
+        <Route path="/account" element={<UserProtectedRoute><Account /></UserProtectedRoute>} />
+        <Route path="/profile" element={<Navigate to="/account" replace />} />
+        <Route path="/settings" element={<UserProtectedRoute><Settings /></UserProtectedRoute>} />
         <Route
           path="/portfolio"
           element={
@@ -44,6 +34,7 @@ export const Routing = () => {
             </UserProtectedRoute>
           }
         />
+        <Route path="/portfolio/:symbol" element={<UserProtectedRoute><PositionDetail /></UserProtectedRoute>} />
       </Routes>
     </>
   );

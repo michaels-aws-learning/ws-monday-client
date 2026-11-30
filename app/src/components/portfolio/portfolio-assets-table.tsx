@@ -70,8 +70,8 @@ export function PortfolioAssetsTable({
                 <TableCell>
                   <Link
                     className="portfolio-asset-identity"
-                    to={`/markets/${position.symbol}`}
-                    aria-label={`View ${position.symbol} market details`}
+                    to={`/portfolio/${position.symbol}`}
+                    aria-label={`View your ${position.symbol} position`}
                   >
                     <span className="portfolio-asset-logo">
                       {position.symbol.slice(0, 1)}

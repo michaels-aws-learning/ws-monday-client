@@ -1,44 +1,61 @@
-import { ChevronRight, Clock3, Eye, LayoutGrid, LogOut, MoreHorizontal, Settings2, SlidersHorizontal, TrendingUp, WalletCards } from "lucide-react";
+import { ChevronRight, Clock3, Eye, LayoutGrid, LogOut, MoreHorizontal, Settings2, SlidersHorizontal, TrendingUp, UserRound, WalletCards } from "lucide-react";
+import { useState } from "react";
 import { Button } from "../ui/button";
 import { NavLink } from "react-router-dom";
+import { useGetTradingAccountQuery } from "../../redux/api/broker-api";
+import { useBrokerAccount } from "../../redux/api/use-broker-account";
+import { AddFundsSheet } from "../funding/add-funds-sheet";
 
 type SideNavProps = { user?: { email?: string; name?: string }; onLogout: () => void };
 
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+const navClass = ({ isActive }: { isActive: boolean }) => `nav-item${isActive ? " active" : ""}`;
+
 export const SideNav = ({ user, onLogout }: SideNavProps) => {
+    const { account, accountId } = useBrokerAccount();
+    const { data: tradingAccount } = useGetTradingAccountQuery(accountId ?? "", { skip: !accountId });
+    const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
+    const availableToInvest = tradingAccount?.buying_power ?? tradingAccount?.cash;
+
     return (
         <aside className="sidebar">
             <div className="brand-mark">
                 <span>NS</span>
                 {/* Keep this <strong> tag for content and styling purposes - it is NOT an empty tag */}
-                <strong></strong> 
+                <strong></strong>
             </div>
             <nav className="main-nav">
                 <p className="nav-label">Workspace</p>
-                <NavLink to="/" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} end><LayoutGrid /> Overview</NavLink>
-                <NavLink to="/watchlist" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}><Eye /> Watchlist <span className="nav-count">5</span></NavLink>
-                <NavLink to="/portfolio" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}><WalletCards /> Portfolio</NavLink>
-                <a className="nav-item"><Clock3 /> Activity</a>
+                <NavLink to="/" className={navClass} end><LayoutGrid /> Overview</NavLink>
+                <NavLink to="/watchlist" className={navClass}><Eye /> Watchlist <span className="nav-count">5</span></NavLink>
+                <NavLink to="/portfolio" className={navClass}><WalletCards /> Portfolio</NavLink>
+                <NavLink to="/activity" className={navClass}><Clock3 /> Activity</NavLink>
+                <NavLink to="/account" className={navClass}><UserRound /> Account</NavLink>
                 <p className="nav-label nav-spaced">Tools</p>
-                <NavLink to="/markets" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}><TrendingUp /> Markets</NavLink>
+                <NavLink to="/markets" className={navClass}><TrendingUp /> Markets</NavLink>
                 <a className="nav-item"><SlidersHorizontal /> Screeners</a>
             </nav>
             <div className="sidebar-bottom">
                 <div className="cash-card">
                     <span>Available to invest</span>
-                    <strong>$4,280.45</strong>
-                    <a>Move money <ChevronRight /></a>
+                    <strong>{availableToInvest !== undefined ? usd.format(Number(availableToInvest)) : "—"}</strong>
+                    <button type="button" onClick={() => setIsAddFundsOpen(true)} disabled={!accountId}>
+                        Move money <ChevronRight />
+                    </button>
                 </div>
-                <a className="nav-item"><Settings2 /> Settings</a>
+                <NavLink to="/settings" className={navClass}><Settings2 /> Settings</NavLink>
                 <Button className="nav-item logout-button" onClick={onLogout}><LogOut /> Sign out</Button>
-                <div className="profile">
+                <NavLink to="/account" className="profile" aria-label="View account">
                     <div className="avatar">{user?.email?.slice(0, 2).toUpperCase() || "KM"}</div>
                     <div>
                         <strong>{user?.name || "Kelly Morgan"}</strong>
-                        <span>Individual account</span>
+                        <span>{account?.account_number ? `Individual · ${account.account_number}` : "Individual account"}</span>
                     </div>
                     <MoreHorizontal />
-                </div>
+                </NavLink>
             </div>
+            <AddFundsSheet open={isAddFundsOpen} onOpenChange={setIsAddFundsOpen} />
         </aside>
     );
 }
