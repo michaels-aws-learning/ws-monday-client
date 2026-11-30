@@ -1,8 +1,194 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import baseService from "./base-service";
 
+export type BrokerAccountStatus =
+  | "INACTIVE"
+  | "PAPER_ONLY"
+  | "ONBOARDING"
+  | "SUBMITTED"
+  | "SUBMISSION_FAILED"
+  | "ACTION_REQUIRED"
+  | "ACCOUNT_UPDATED"
+  | "APPROVAL_PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "ACTIVE"
+  | "ACCOUNT_CLOSED";
+
 export interface BrokerAccount {
   id: string;
+  account_number?: string | null;
+  status?: BrokerAccountStatus;
+  currency?: string;
+  created_at?: string;
+}
+
+// ---- Alpaca Broker API: POST /v1/accounts (AccountCreationRequest) ----
+// https://docs.alpaca.markets/us/reference/createaccount
+
+export type BrokerAgreementType =
+  | "customer_agreement"
+  | "account_agreement"
+  | "margin_agreement"
+  | "crypto_agreement"
+  | "options_agreement"
+  | "trusted_contact_consent";
+
+export type BrokerFundingSource =
+  | "employment_income"
+  | "investments"
+  | "inheritance"
+  | "business_income"
+  | "savings"
+  | "family";
+
+/** The generic and US subset of Alpaca's TaxIdType enum the form offers. */
+export type BrokerTaxIdType =
+  | "USA_SSN"
+  | "USA_ITIN"
+  | "NATIONAL_ID"
+  | "PASSPORT"
+  | "PERMANENT_RESIDENT"
+  | "DRIVER_LICENSE"
+  | "OTHER_GOV_ID"
+  | "NOT_SPECIFIED";
+
+export type BrokerMaritalStatus = "SINGLE" | "MARRIED" | "DIVORCED" | "WIDOWED";
+export type BrokerInvestmentExperience = "none" | "1_to_5_years" | "over_5_years";
+export type BrokerEmploymentStatus = "unemployed" | "employed" | "student" | "retired";
+export type BrokerEmploymentSector =
+  | "agriculture"
+  | "business_management"
+  | "computers_and_it"
+  | "construction"
+  | "education"
+  | "finance"
+  | "government"
+  | "healthcare"
+  | "hospitality"
+  | "manufacturing"
+  | "marketing"
+  | "media"
+  | "other"
+  | "science"
+  | "self_employed"
+  | "transportation"
+  | "not_employed";
+export type BrokerInvestmentObjective =
+  | "generate_income"
+  | "preserve_wealth"
+  | "market_speculation"
+  | "growth"
+  | "balance_preserve_wealth_with_growth";
+export type BrokerInvestmentTimeHorizon =
+  | "less_than_1_year"
+  | "1_to_2_years"
+  | "3_to_5_years"
+  | "6_to_10_years"
+  | "more_than_10_years";
+export type BrokerLiquidityNeeds =
+  | "very_important"
+  | "important"
+  | "somewhat_important"
+  | "does_not_matter";
+export type BrokerRiskTolerance = "conservative" | "moderate" | "significant_risk";
+
+export interface BrokerContact {
+  email_address: string;
+  /** Include the country code, e.g. +15556667788. */
+  phone_number?: string;
+  /** Up to 3 lines. */
+  street_address: string[];
+  unit?: string;
+  city: string;
+  /** Required when country or country_of_tax_residence is USA. */
+  state?: string;
+  postal_code?: string;
+  /** ISO 3166-1 alpha-3. */
+  country?: string;
+}
+
+export interface BrokerIdentity {
+  given_name: string;
+  middle_name?: string;
+  family_name: string;
+  /** YYYY-MM-DD */
+  date_of_birth: string;
+  tax_id?: string;
+  tax_id_type?: BrokerTaxIdType;
+  country_of_citizenship?: string;
+  country_of_birth?: string;
+  country_of_tax_residence: string;
+  funding_source: BrokerFundingSource[];
+  annual_income_min?: string;
+  annual_income_max?: string;
+  liquid_net_worth_min?: string;
+  liquid_net_worth_max?: string;
+  total_net_worth_min?: string;
+  total_net_worth_max?: string;
+  marital_status?: BrokerMaritalStatus;
+  number_of_dependents?: number;
+  permanent_resident?: boolean;
+  visa_type?: string;
+  visa_expiration_date?: string;
+  date_of_departure_from_usa?: string;
+  investment_experience_with_stocks?: BrokerInvestmentExperience;
+  investment_experience_with_options?: BrokerInvestmentExperience;
+}
+
+export interface BrokerDisclosureContext {
+  context_type: "CONTROLLED_FIRM" | "AFFILIATE_FIRM" | "IMMEDIATE_FAMILY_EXPOSED";
+  company_name?: string;
+  company_street_address?: string;
+  company_city?: string;
+  company_state?: string;
+  company_country?: string;
+  company_compliance_email?: string;
+  given_name?: string;
+  family_name?: string;
+}
+
+export interface BrokerDisclosures {
+  is_control_person: boolean;
+  is_affiliated_exchange_or_finra: boolean;
+  is_politically_exposed: boolean;
+  immediate_family_exposed: boolean;
+  context?: BrokerDisclosureContext[] | null;
+  employment_status?: BrokerEmploymentStatus;
+  employment_sector?: BrokerEmploymentSector;
+  employer_name?: string;
+  employer_address?: string;
+  employment_position?: string;
+}
+
+export interface BrokerAgreement {
+  agreement: BrokerAgreementType;
+  /** RFC 3339 */
+  signed_at: string;
+  /** IPv4 address of the signer. Required by Alpaca. */
+  ip_address: string;
+}
+
+export interface BrokerTrustedContact {
+  given_name: string;
+  family_name: string;
+  email_address?: string;
+  phone_number?: string;
+}
+
+/** Mirrors the Alpaca Broker API `POST /v1/accounts` body for an individual trading account. */
+export interface CreateBrokerAccount {
+  account_type: "trading";
+  contact: BrokerContact;
+  identity: BrokerIdentity;
+  disclosures: BrokerDisclosures;
+  agreements: BrokerAgreement[];
+  trusted_contact?: BrokerTrustedContact;
+  enabled_assets?: ("us_equity" | "us_option" | "crypto")[];
+  investment_objective?: BrokerInvestmentObjective;
+  investment_time_horizon?: BrokerInvestmentTimeHorizon;
+  liquidity_needs?: BrokerLiquidityNeeds;
+  risk_tolerance?: BrokerRiskTolerance;
 }
 
 export interface BrokerTradingAccount {
@@ -109,9 +295,18 @@ export const brokerApi = createApi({
     "Watchlist",
   ],
   endpoints: (builder) => ({
-    getAccounts: builder.query<BrokerAccount[], void>({
-      query: () => "/broker/api/v1/accounts",
+    getAccounts: builder.query<BrokerAccount, string>({
+      query: (accountId) =>
+        `/broker/api/v1/accounts/${encodeURIComponent(accountId)}`,
       providesTags: ["Account"],
+    }),
+    createAccount: builder.mutation<BrokerAccount, CreateBrokerAccount>({
+      query: (account) => ({
+        url: "/broker/api/v1/accounts",
+        method: "POST",
+        body: account,
+      }),
+      invalidatesTags: ["Account"],
     }),
     getTradingAccount: builder.query<BrokerTradingAccount, string>({
       query: (accountId) =>
@@ -226,6 +421,7 @@ export const brokerApi = createApi({
 
 export const {
   useGetAccountsQuery,
+  useCreateAccountMutation,
   useGetTradingAccountQuery,
   useGetAssetsQuery,
   useGetAssetQuery,
@@ -246,6 +442,9 @@ export const getApiErrorMessage = (error: unknown): string => {
     const data = error.data;
     if (typeof data === "string") return data;
     if (typeof data === "object" && data !== null) {
+      // The API relays Alpaca's specific reason as brokerMessage.
+      if ("brokerMessage" in data && typeof data.brokerMessage === "string" && data.brokerMessage)
+        return data.brokerMessage;
       if ("message" in data && typeof data.message === "string")
         return data.message;
       if ("detail" in data && typeof data.detail === "string")

@@ -5,6 +5,7 @@ import App from "./App.tsx";
 import { Auth0Provider } from "@auth0/auth0-react";
 import { store } from "./redux/store.ts";
 import { Provider } from "react-redux";
+import { AccountClaimsProvider } from "./context/account-claims-provider.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -24,7 +25,9 @@ createRoot(document.getElementById("root")!).render(
           audience: import.meta.env.VITE_AUDIENCE,
         }}
       >
-        <App />
+        <AccountClaimsProvider>
+          <App />
+        </AccountClaimsProvider>
       </Auth0Provider>
     </Provider>
   </StrictMode>

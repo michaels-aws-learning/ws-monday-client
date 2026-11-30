@@ -3,7 +3,7 @@ import Dashboard from "../pages/dashboard/dashboard";
 import Markets from "../pages/markets/markets";
 import AssetDetail from "../pages/markets/asset-detail";
 import ChartPopup from "../pages/markets/chart-popup";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import Portfolio from "../pages/portfolio/portfolio";
 import Watchlist from "../pages/watchlist/watchlist";
 
@@ -12,6 +12,8 @@ export const Routing = () => {
     <>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        {/* Onboarded users who land on /onboarding go to the dashboard. */}
+        <Route path="/onboarding" element={<Navigate to="/" replace />} />
         <Route path="/markets" element={<Markets />} />
         <Route path="/markets/:symbol/chart" element={<ChartPopup />} />
         <Route path="/markets/:symbol" element={<AssetDetail />} />
