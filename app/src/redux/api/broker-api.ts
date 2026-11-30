@@ -283,6 +283,75 @@ export interface CreateBrokerWatchlist {
   symbols: string[];
 }
 
+// ---- Funding: Alpaca Broker API ACH relationships and transfers ----
+
+export type BrokerAchRelationshipStatus =
+  | "QUEUED"
+  | "APPROVED"
+  | "PENDING"
+  | "CANCEL_REQUESTED"
+  | "CANCELED";
+
+export type BrokerBankAccountType = "CHECKING" | "SAVINGS";
+
+export interface BrokerAchRelationship {
+  id: string;
+  account_id: string;
+  status: BrokerAchRelationshipStatus;
+  account_owner_name: string;
+  bank_account_type: BrokerBankAccountType;
+  bank_account_number: string;
+  bank_routing_number: string;
+  nickname?: string | null;
+  created_at: string;
+}
+
+/** POST /v1/accounts/{account_id}/ach_relationships */
+export interface CreateBrokerAchRelationship {
+  account_owner_name: string;
+  bank_account_type: BrokerBankAccountType;
+  bank_account_number: string;
+  bank_routing_number: string;
+  nickname?: string;
+}
+
+export type BrokerTransferStatus =
+  | "QUEUED"
+  | "APPROVAL_PENDING"
+  | "PENDING"
+  | "SENT_TO_CLEARING"
+  | "REJECTED"
+  | "CANCELED"
+  | "APPROVED"
+  | "COMPLETE"
+  | "RETURNED";
+
+export interface BrokerTransfer {
+  id: string;
+  account_id: string;
+  relationship_id?: string | null;
+  type: "ach" | "wire";
+  status: BrokerTransferStatus;
+  reason?: string | null;
+  amount: string;
+  direction: "INCOMING" | "OUTGOING";
+  created_at: string;
+  updated_at?: string;
+  expires_at?: string | null;
+}
+
+/** POST /v1/accounts/{account_id}/transfers */
+export interface CreateBrokerTransfer {
+  transfer_type: "ach";
+  relationship_id: string;
+  /** Decimal string, e.g. "500.00". */
+  amount: string;
+  direction: "INCOMING" | "OUTGOING";
+}
+
+const accountPath = (accountId: string) =>
+  `/broker/api/v1/accounts/${encodeURIComponent(accountId)}`;
+
 export const brokerApi = createApi({
   reducerPath: "brokerApi",
   baseQuery: baseService,
@@ -293,8 +362,75 @@ export const brokerApi = createApi({
     "PortfolioHistory",
     "Order",
     "Watchlist",
+    "BankAccount",
+    "Transfer",
   ],
   endpoints: (builder) => ({
+    getAchRelationships: builder.query<BrokerAchRelationship[], string>({
+      query: (accountId) => `${accountPath(accountId)}/ach_relationships`,
+      providesTags: ["BankAccount"],
+    }),
+    createAchRelationship: builder.mutation<
+      BrokerAchRelationship,
+      { accountId: string; relationship: CreateBrokerAchRelationship }
+    >({
+      query: ({ accountId, relationship }) => ({
+        url: `${accountPath(accountId)}/ach_relationships`,
+        method: "POST",
+        body: relationship,
+      }),
+      invalidatesTags: ["BankAccount"],
+    }),
+    deleteAchRelationship: builder.mutation<
+      null,
+      { accountId: string; relationshipId: string }
+    >({
+      query: ({ accountId, relationshipId }) => ({
+        url: `${accountPath(accountId)}/ach_relationships/${encodeURIComponent(relationshipId)}`,
+        method: "DELETE",
+        responseHandler: async (response) => {
+          await response.text();
+          return null;
+        },
+      }),
+      invalidatesTags: ["BankAccount"],
+    }),
+    getTransfers: builder.query<BrokerTransfer[], string>({
+      query: (accountId) => ({
+        url: `${accountPath(accountId)}/transfers`,
+        params: { limit: 10 },
+      }),
+      providesTags: ["Transfer"],
+    }),
+    createTransfer: builder.mutation<
+      BrokerTransfer,
+      { accountId: string; transfer: CreateBrokerTransfer }
+    >({
+      query: ({ accountId, transfer }) => ({
+        url: `${accountPath(accountId)}/transfers`,
+        method: "POST",
+        body: transfer,
+      }),
+      invalidatesTags: (_result, _error, { accountId }) => [
+        "Transfer",
+        "Account",
+        { type: "PortfolioHistory", id: accountId },
+      ],
+    }),
+    cancelTransfer: builder.mutation<
+      null,
+      { accountId: string; transferId: string }
+    >({
+      query: ({ accountId, transferId }) => ({
+        url: `${accountPath(accountId)}/transfers/${encodeURIComponent(transferId)}`,
+        method: "DELETE",
+        responseHandler: async (response) => {
+          await response.text();
+          return null;
+        },
+      }),
+      invalidatesTags: ["Transfer"],
+    }),
     getAccounts: builder.query<BrokerAccount, string>({
       query: (accountId) =>
         `/broker/api/v1/accounts/${encodeURIComponent(accountId)}`,
@@ -420,6 +556,12 @@ export const brokerApi = createApi({
 });
 
 export const {
+  useGetAchRelationshipsQuery,
+  useCreateAchRelationshipMutation,
+  useDeleteAchRelationshipMutation,
+  useGetTransfersQuery,
+  useCreateTransferMutation,
+  useCancelTransferMutation,
   useGetAccountsQuery,
   useCreateAccountMutation,
   useGetTradingAccountQuery,
