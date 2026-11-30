@@ -15,12 +15,61 @@ export type BrokerAccountStatus =
   | "ACTIVE"
   | "ACCOUNT_CLOSED";
 
+/** GET /v1/accounts/{account_id} (AccountExtended). Nested objects are declared below. */
 export interface BrokerAccount {
   id: string;
   account_number?: string | null;
+  account_name?: string;
+  account_type?: "trading" | "custodial" | "donor_advised" | "ira" | "trust" | "joint" | (string & {});
+  account_sub_type?: "traditional" | "roth" | null;
   status?: BrokerAccountStatus;
+  crypto_status?: BrokerAccountStatus | null;
   currency?: string;
+  last_equity?: string;
   created_at?: string;
+  enabled_assets?: ("us_equity" | "us_option" | "crypto")[];
+  allow_instant_ach?: boolean;
+  instant_ach_blocked?: boolean;
+  drip?: { equities_dividend_reinvestments?: boolean } | null;
+  cash_interest?: { USD?: { apr_tier_name?: string; status?: string } } | null;
+  investment_objective?: BrokerInvestmentObjective | null;
+  investment_time_horizon?: BrokerInvestmentTimeHorizon | null;
+  liquidity_needs?: BrokerLiquidityNeeds | null;
+  risk_tolerance?: BrokerRiskTolerance | null;
+  trading_configurations?: BrokerAccountConfigurations | null;
+  kyc_results?: {
+    summary?: "pass" | "fail";
+    additional_information?: string;
+    accept?: Record<string, unknown>;
+    indeterminate?: Record<string, unknown>;
+    reject?: Record<string, unknown>;
+  } | null;
+  contact?: BrokerContact;
+  identity?: Partial<BrokerIdentity> & { tax_id?: string };
+  disclosures?: BrokerDisclosures;
+  agreements?: (BrokerAgreement & { revision?: string })[];
+  documents?: { id: string; document_type: string; document_sub_type?: string; mime_type?: string; created_at: string }[];
+  trusted_contact?: BrokerTrustedContact & {
+    street_address?: string[];
+    city?: string;
+    state?: string;
+    postal_code?: string;
+    country?: string;
+  };
+}
+
+/** PATCH /v1/trading/accounts/{account_id}/account/configurations */
+export interface BrokerAccountConfigurations {
+  disable_overnight_trading?: boolean;
+  fractional_trading?: boolean;
+  /** "1", "2" or "4" */
+  max_margin_multiplier?: string;
+  /** 0 disabled, 1 covered, 2 long, 3 spreads */
+  max_options_trading_level?: 0 | 1 | 2 | 3;
+  no_shorting?: boolean;
+  ptp_no_exception_entry?: boolean;
+  suspend_trade?: boolean;
+  trade_confirm_email?: "all" | "none";
 }
 
 // ---- Alpaca Broker API: POST /v1/accounts (AccountCreationRequest) ----
@@ -191,10 +240,57 @@ export interface CreateBrokerAccount {
   risk_tolerance?: BrokerRiskTolerance;
 }
 
+/** GET /v1/trading/accounts/{account_id}/account (TradeAccount). Money values are decimal strings. */
 export interface BrokerTradingAccount {
   id: string;
-  equity: string;
+  account_number?: string | null;
+  status?: BrokerAccountStatus;
+  crypto_status?: BrokerAccountStatus | null;
+  currency?: string;
+  created_at?: string;
+  balance_asof?: string;
+  // Cash & buying power
   cash: string;
+  cash_transferable?: string;
+  cash_withdrawable?: string;
+  buying_power?: string;
+  effective_buying_power?: string;
+  regt_buying_power?: string;
+  options_buying_power?: string;
+  non_marginable_buying_power?: string;
+  multiplier?: string;
+  sma?: string;
+  // Equity & positions
+  equity: string;
+  last_equity?: string;
+  long_market_value?: string;
+  short_market_value?: string;
+  position_market_value?: string;
+  // Margin
+  initial_margin?: string;
+  maintenance_margin?: string;
+  last_maintenance_margin?: string;
+  // Fees & pending
+  accrued_fees?: string;
+  pending_reg_taf_fees?: string;
+  pending_transfer_in?: string;
+  pending_transfer_out?: string;
+  // Previous close
+  last_cash?: string;
+  last_buying_power?: string;
+  last_long_market_value?: string;
+  last_short_market_value?: string;
+  // Restrictions
+  account_blocked?: boolean;
+  trading_blocked?: boolean;
+  transfers_blocked?: boolean;
+  trade_suspended_by_user?: boolean;
+  shorting_enabled?: boolean;
+  // Options
+  options_approved_level?: number;
+  options_trading_level?: number;
+  admin_configurations?: Record<string, unknown>;
+  user_configurations?: BrokerAccountConfigurations | null;
 }
 
 export interface BrokerAsset {
@@ -230,14 +326,157 @@ export interface BrokerPosition {
   change_today: string;
 }
 
+export type BrokerOrderStatus =
+  | "new"
+  | "partially_filled"
+  | "filled"
+  | "done_for_day"
+  | "canceled"
+  | "expired"
+  | "replaced"
+  | "pending_cancel"
+  | "pending_replace"
+  | "accepted"
+  | "pending_new"
+  | "accepted_for_bidding"
+  | "stopped"
+  | "rejected"
+  | "suspended"
+  | "calculated";
+
 export interface BrokerOrder {
   id: string;
+  client_order_id?: string;
   symbol: string;
+  asset_id?: string;
+  asset_class?: string;
   qty?: string | null;
+  notional?: string | null;
+  filled_qty?: string;
+  filled_avg_price?: string | null;
   side: string;
   type?: string;
-  status?: string;
+  order_type?: string;
+  order_class?: string;
+  time_in_force?: string;
+  limit_price?: string | null;
+  stop_price?: string | null;
+  trail_price?: string | null;
+  trail_percent?: string | null;
+  extended_hours?: boolean;
+  status?: BrokerOrderStatus | (string & {});
+  position_intent?: string;
+  commission?: string;
+  legs?: BrokerOrder[] | null;
+  replaces?: string | null;
+  replaced_by?: string | null;
+  created_at?: string;
+  updated_at?: string;
   submitted_at?: string;
+  filled_at?: string | null;
+  canceled_at?: string | null;
+  expired_at?: string | null;
+  failed_at?: string | null;
+  replaced_at?: string | null;
+}
+
+export interface BrokerOrdersQuery {
+  accountId: string;
+  status?: "open" | "closed" | "all";
+  limit?: number;
+  /** Comma-separated symbols. */
+  symbols?: string;
+  after?: string;
+  until?: string;
+  direction?: "asc" | "desc";
+}
+
+/** PATCH /v1/trading/accounts/{account_id}/orders/{order_id} */
+export interface ReplaceBrokerOrder {
+  qty?: string;
+  limit_price?: string;
+  stop_price?: string;
+  trail?: string;
+  time_in_force?: string;
+}
+
+/** 207 item from DELETE /v1/trading/accounts/{account_id}/positions */
+export interface BrokerClosePositionResult {
+  symbol: string;
+  status: number;
+  body?: BrokerOrder | { code?: number; message?: string };
+}
+
+export interface BrokerTradeActivity {
+  id: string;
+  account_id: string;
+  activity_type: "FILL";
+  order_id: string;
+  symbol: string;
+  side: "buy" | "sell" | "sell_short";
+  qty: string;
+  price: string;
+  cum_qty: string;
+  leaves_qty: string;
+  order_status?: string;
+  type: "fill" | "partial_fill";
+  transaction_time: string;
+}
+
+export interface BrokerNonTradeActivity {
+  id: string;
+  account_id: string;
+  activity_type: string;
+  activity_sub_type?: string;
+  created_at?: string;
+  date?: string;
+  net_amount?: string;
+  per_share_amount?: string | null;
+  qty?: string | null;
+  symbol?: string | null;
+  description?: string;
+  currency?: string;
+  status?: "executed" | "correct" | "canceled";
+}
+
+export type BrokerActivity = BrokerTradeActivity | BrokerNonTradeActivity;
+
+export interface BrokerActivitiesQuery {
+  accountId: string;
+  category?: "trade_activity" | "non_trade_activity";
+  /** Comma-separated activity types, e.g. "FILL,DIV,CSD". */
+  activityTypes?: string;
+  date?: string;
+  after?: string;
+  until?: string;
+  direction?: "asc" | "desc";
+  pageSize?: number;
+  /** The `id` of the last activity from the previous page. */
+  pageToken?: string;
+}
+
+export type BrokerDocumentType =
+  | "account_application"
+  | "account_statement"
+  | "crypto_account_statement"
+  | "options_application"
+  | "tax_statement"
+  | "trade_confirmation"
+  | "trade_confirmation_json";
+
+export interface BrokerAccountDocument {
+  id: string;
+  type: BrokerDocumentType | (string & {});
+  sub_type?: string;
+  name?: string;
+  date: string;
+}
+
+export interface BrokerDocumentsQuery {
+  accountId: string;
+  type?: BrokerDocumentType;
+  start?: string;
+  end?: string;
 }
 
 export interface BrokerWatchlistSummary {
@@ -266,7 +505,20 @@ export interface BrokerPortfolioHistory {
   profit_loss: Array<number | null>;
   profit_loss_pct: Array<number | null>;
   base_value: number | null;
+  base_value_asof?: string;
   timeframe: string;
+  cashflow?: Record<string, number[]>;
+}
+
+export interface BrokerPortfolioHistoryQuery {
+  accountId: string;
+  /** e.g. 1D, 7D, 1M, 3M, 1A */
+  period?: string;
+  timeframe?: "1Min" | "5Min" | "15Min" | "1H" | "1D";
+  intraday_reporting?: "market_hours" | "extended_hours" | "continuous";
+  pnl_reset?: "no_reset" | "per_day";
+  start?: string;
+  end?: string;
 }
 
 export interface CreateBrokerOrder {
@@ -352,6 +604,38 @@ export interface CreateBrokerTransfer {
 const accountPath = (accountId: string) =>
   `/broker/api/v1/accounts/${encodeURIComponent(accountId)}`;
 
+const tradingPath = (accountId: string) =>
+  `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}`;
+
+/** Drops undefined/empty values so they aren't sent as query params. */
+const definedParams = (params: Record<string, string | number | boolean | undefined>) =>
+  Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== ""),
+  ) as Record<string, string | number | boolean>;
+
+const emptyResponse = async (response: Response) => {
+  await response.text();
+  return null;
+};
+
+/**
+ * The document download endpoint redirects to a pre-signed PDF URL. Depending
+ * on how the API relays it, the response is the PDF itself or JSON with a URL;
+ * either way this returns a URL the browser can open.
+ */
+const documentUrlResponse = async (response: Response): Promise<string> => {
+  const contentType = response.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json")) {
+    const body: unknown = await response.json();
+    if (body && typeof body === "object") {
+      const url = (body as Record<string, unknown>).url ?? (body as Record<string, unknown>).downloadUrl;
+      if (typeof url === "string") return url;
+    }
+    throw new Error("The document response did not include a download URL.");
+  }
+  return URL.createObjectURL(await response.blob());
+};
+
 export const brokerApi = createApi({
   reducerPath: "brokerApi",
   baseQuery: baseService,
@@ -364,6 +648,8 @@ export const brokerApi = createApi({
     "Watchlist",
     "BankAccount",
     "Transfer",
+    "Activity",
+    "Document",
   ],
   endpoints: (builder) => ({
     getAchRelationships: builder.query<BrokerAchRelationship[], string>({
@@ -395,10 +681,13 @@ export const brokerApi = createApi({
       }),
       invalidatesTags: ["BankAccount"],
     }),
-    getTransfers: builder.query<BrokerTransfer[], string>({
-      query: (accountId) => ({
+    getTransfers: builder.query<
+      BrokerTransfer[],
+      { accountId: string; direction?: "INCOMING" | "OUTGOING"; limit?: number; offset?: number }
+    >({
+      query: ({ accountId, ...params }) => ({
         url: `${accountPath(accountId)}/transfers`,
-        params: { limit: 10 },
+        params: definedParams(params),
       }),
       providesTags: ["Transfer"],
     }),
@@ -449,6 +738,48 @@ export const brokerApi = createApi({
         `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/account`,
       providesTags: ["Account"],
     }),
+    updateAccountConfigurations: builder.mutation<
+      BrokerAccountConfigurations,
+      { accountId: string; configurations: BrokerAccountConfigurations }
+    >({
+      query: ({ accountId, configurations }) => ({
+        url: `${tradingPath(accountId)}/account/configurations`,
+        method: "PATCH",
+        body: configurations,
+      }),
+      invalidatesTags: ["Account"],
+    }),
+    getActivities: builder.query<BrokerActivity[], BrokerActivitiesQuery>({
+      // Alpaca scopes activities with an account_id query parameter rather than a path segment.
+      query: ({ accountId, category, activityTypes, date, after, until, direction, pageSize, pageToken }) => ({
+        url: "/broker/api/v1/accounts/activities",
+        params: definedParams({
+          account_id: accountId,
+          category,
+          activity_types: activityTypes,
+          date,
+          after,
+          until,
+          direction,
+          page_size: pageSize,
+          page_token: pageToken,
+        }),
+      }),
+      providesTags: ["Activity"],
+    }),
+    getDocuments: builder.query<BrokerAccountDocument[], BrokerDocumentsQuery>({
+      query: ({ accountId, ...params }) => ({
+        url: `${accountPath(accountId)}/documents`,
+        params: definedParams(params),
+      }),
+      providesTags: ["Document"],
+    }),
+    getDocumentUrl: builder.mutation<string, { accountId: string; documentId: string }>({
+      query: ({ accountId, documentId }) => ({
+        url: `${accountPath(accountId)}/documents/${encodeURIComponent(documentId)}/download`,
+        responseHandler: documentUrlResponse,
+      }),
+    }),
     getAssets: builder.query<BrokerAsset[], void>({
       query: () => ({
         url: "/broker/api/v1/assets",
@@ -468,24 +799,93 @@ export const brokerApi = createApi({
         `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/positions`,
       providesTags: ["Position"],
     }),
-    getPortfolioHistory: builder.query<
-      BrokerPortfolioHistory,
-      { accountId: string; period: string }
+    getPosition: builder.query<BrokerPosition, { accountId: string; symbol: string }>({
+      query: ({ accountId, symbol }) =>
+        `${tradingPath(accountId)}/positions/${encodeURIComponent(symbol)}`,
+      providesTags: (_result, _error, { symbol }) => [{ type: "Position", id: symbol }],
+    }),
+    /** Sell (or cover) a position: pass either qty or percentage (0-100), not both. */
+    closePosition: builder.mutation<
+      BrokerOrder,
+      { accountId: string; symbol: string; qty?: string; percentage?: string }
     >({
-      query: ({ accountId, period }) => ({
-        url: `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/account/portfolio/history`,
-        params: { period },
+      query: ({ accountId, symbol, qty, percentage }) => ({
+        url: `${tradingPath(accountId)}/positions/${encodeURIComponent(symbol)}`,
+        method: "DELETE",
+        params: definedParams({ qty, percentage }),
+      }),
+      invalidatesTags: (_result, _error, { accountId }) => [
+        "Position",
+        "Order",
+        "Account",
+        "Activity",
+        { type: "PortfolioHistory", id: accountId },
+      ],
+    }),
+    closeAllPositions: builder.mutation<
+      BrokerClosePositionResult[],
+      { accountId: string; cancelOrders?: boolean }
+    >({
+      query: ({ accountId, cancelOrders }) => ({
+        url: `${tradingPath(accountId)}/positions`,
+        method: "DELETE",
+        params: definedParams({ cancel_orders: cancelOrders }),
+      }),
+      invalidatesTags: (_result, _error, { accountId }) => [
+        "Position",
+        "Order",
+        "Account",
+        "Activity",
+        { type: "PortfolioHistory", id: accountId },
+      ],
+    }),
+    getPortfolioHistory: builder.query<BrokerPortfolioHistory, BrokerPortfolioHistoryQuery>({
+      query: ({ accountId, ...params }) => ({
+        url: `${tradingPath(accountId)}/account/portfolio/history`,
+        params: definedParams(params),
       }),
       providesTags: (_result, _error, { accountId }) => [
         { type: "PortfolioHistory", id: accountId },
       ],
     }),
-    getOrders: builder.query<BrokerOrder[], string>({
-      query: (accountId) => ({
-        url: `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/orders`,
-        params: { status: "all", limit: 100 },
+    getOrders: builder.query<BrokerOrder[], BrokerOrdersQuery>({
+      query: ({ accountId, status = "all", limit = 100, symbols, after, until, direction }) => ({
+        url: `${tradingPath(accountId)}/orders`,
+        params: definedParams({ status, limit, symbols, after, until, direction }),
       }),
       providesTags: ["Order"],
+    }),
+    getOrder: builder.query<BrokerOrder, { accountId: string; orderId: string }>({
+      query: ({ accountId, orderId }) =>
+        `${tradingPath(accountId)}/orders/${encodeURIComponent(orderId)}`,
+      providesTags: (_result, _error, { orderId }) => [{ type: "Order", id: orderId }],
+    }),
+    cancelOrder: builder.mutation<null, { accountId: string; orderId: string }>({
+      query: ({ accountId, orderId }) => ({
+        url: `${tradingPath(accountId)}/orders/${encodeURIComponent(orderId)}`,
+        method: "DELETE",
+        responseHandler: emptyResponse,
+      }),
+      invalidatesTags: ["Order", "Account"],
+    }),
+    cancelAllOrders: builder.mutation<unknown, { accountId: string }>({
+      query: ({ accountId }) => ({
+        url: `${tradingPath(accountId)}/orders`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Order", "Account"],
+    }),
+    /** Returns the new order (a replace creates a new order id). */
+    replaceOrder: builder.mutation<
+      BrokerOrder,
+      { accountId: string; orderId: string; changes: ReplaceBrokerOrder }
+    >({
+      query: ({ accountId, orderId, changes }) => ({
+        url: `${tradingPath(accountId)}/orders/${encodeURIComponent(orderId)}`,
+        method: "PATCH",
+        body: changes,
+      }),
+      invalidatesTags: ["Order", "Account"],
     }),
     createOrder: builder.mutation<
       BrokerOrder,
@@ -500,6 +900,7 @@ export const brokerApi = createApi({
         "Order",
         "Position",
         "Account",
+        "Activity",
         { type: "PortfolioHistory", id: accountId },
       ],
     }),
@@ -565,6 +966,17 @@ export const {
   useGetAccountsQuery,
   useCreateAccountMutation,
   useGetTradingAccountQuery,
+  useUpdateAccountConfigurationsMutation,
+  useGetActivitiesQuery,
+  useGetDocumentsQuery,
+  useGetDocumentUrlMutation,
+  useGetPositionQuery,
+  useClosePositionMutation,
+  useCloseAllPositionsMutation,
+  useGetOrderQuery,
+  useCancelOrderMutation,
+  useCancelAllOrdersMutation,
+  useReplaceOrderMutation,
   useGetAssetsQuery,
   useGetAssetQuery,
   useGetMarketClockQuery,

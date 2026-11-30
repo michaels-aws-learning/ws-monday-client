@@ -60,11 +60,11 @@ export const AddFundsSheet = ({ open, onOpenChange }: AddFundsSheetProps) => {
     pollingInterval: 5000,
   });
 
-  const transfersQuery = useGetTransfersQuery(accountId ?? "", { skip });
+  const transfersQuery = useGetTransfersQuery({ accountId: accountId ?? "", limit: 10 }, { skip });
   const transfers = transfersQuery.data ?? EMPTY_TRANSFERS;
   const deposits = transfers.filter((transfer) => transfer.direction === "INCOMING");
   // Poll while a deposit is still moving.
-  useGetTransfersQuery(accountId ?? "", {
+  useGetTransfersQuery({ accountId: accountId ?? "", limit: 10 }, {
     skip: skip || !deposits.some(isTransferInFlight),
     pollingInterval: 15000,
   });
