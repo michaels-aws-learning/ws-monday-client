@@ -10,10 +10,15 @@ import { Button } from "../../components/ui/button";
 export default function Dashboard() {
   const {
     user,
+    isLoading,
     isAuthenticated,
   } = useAuth0();
 
-  if (!isAuthenticated) {
+  if (isLoading) {
+    return <div className="auth-loading">Loading your workspace...</div>;
+  }
+  
+  else if (!isAuthenticated) {
     return <NotAuthenticated />;
   }
 

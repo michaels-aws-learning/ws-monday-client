@@ -110,31 +110,31 @@ export const brokerApi = createApi({
   ],
   endpoints: (builder) => ({
     getAccounts: builder.query<BrokerAccount[], void>({
-      query: () => "/api/v1/accounts",
+      query: () => "/broker/api/v1/accounts",
       providesTags: ["Account"],
     }),
     getTradingAccount: builder.query<BrokerTradingAccount, string>({
       query: (accountId) =>
-        `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/account`,
+        `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/account`,
       providesTags: ["Account"],
     }),
     getAssets: builder.query<BrokerAsset[], void>({
       query: () => ({
-        url: "/api/v1/assets",
+        url: "/broker/api/v1/assets",
         params: { status: "active", asset_class: "us_equity" },
       }),
       providesTags: ["Asset"],
     }),
     getAsset: builder.query<BrokerAsset, string>({
-      query: (symbol) => `/api/v1/assets/${encodeURIComponent(symbol)}`,
+      query: (symbol) => `/broker/api/v1/assets/${encodeURIComponent(symbol)}`,
       providesTags: (_result, _error, symbol) => [{ type: "Asset", id: symbol }],
     }),
     getMarketClock: builder.query<BrokerMarketClockResponse, void>({
-      query: () => "/api/v2/clock",
+      query: () => "/broker/api/v2/clock",
     }),
     getPositions: builder.query<BrokerPosition[], string>({
       query: (accountId) =>
-        `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/positions`,
+        `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/positions`,
       providesTags: ["Position"],
     }),
     getPortfolioHistory: builder.query<
@@ -142,7 +142,7 @@ export const brokerApi = createApi({
       { accountId: string; period: string }
     >({
       query: ({ accountId, period }) => ({
-        url: `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/account/portfolio/history`,
+        url: `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/account/portfolio/history`,
         params: { period },
       }),
       providesTags: (_result, _error, { accountId }) => [
@@ -151,7 +151,7 @@ export const brokerApi = createApi({
     }),
     getOrders: builder.query<BrokerOrder[], string>({
       query: (accountId) => ({
-        url: `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/orders`,
+        url: `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/orders`,
         params: { status: "all", limit: 100 },
       }),
       providesTags: ["Order"],
@@ -161,7 +161,7 @@ export const brokerApi = createApi({
       { accountId: string; order: CreateBrokerOrder }
     >({
       query: ({ accountId, order }) => ({
-        url: `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/orders`,
+        url: `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/orders`,
         method: "POST",
         body: order,
       }),
@@ -174,7 +174,7 @@ export const brokerApi = createApi({
     }),
     getWatchlists: builder.query<BrokerWatchlistSummary[], string>({
       query: (accountId) =>
-        `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists`,
+        `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists`,
       providesTags: ["Watchlist"],
     }),
     getWatchlist: builder.query<
@@ -182,7 +182,7 @@ export const brokerApi = createApi({
       { accountId: string; watchlistId: string }
     >({
       query: ({ accountId, watchlistId }) =>
-        `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists/${encodeURIComponent(watchlistId)}`,
+        `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists/${encodeURIComponent(watchlistId)}`,
       providesTags: ["Watchlist"],
     }),
     createWatchlist: builder.mutation<
@@ -190,7 +190,7 @@ export const brokerApi = createApi({
       { accountId: string; watchlist: CreateBrokerWatchlist }
     >({
       query: ({ accountId, watchlist }) => ({
-        url: `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists`,
+        url: `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists`,
         method: "POST",
         body: watchlist,
       }),
@@ -201,7 +201,7 @@ export const brokerApi = createApi({
       { accountId: string; watchlistId: string; symbol: string }
     >({
       query: ({ accountId, watchlistId, symbol }) => ({
-        url: `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists/${encodeURIComponent(watchlistId)}`,
+        url: `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists/${encodeURIComponent(watchlistId)}`,
         method: "POST",
         body: { symbol },
       }),
@@ -212,7 +212,7 @@ export const brokerApi = createApi({
       { accountId: string; watchlistId: string; symbol: string }
     >({
       query: ({ accountId, watchlistId, symbol }) => ({
-        url: `/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists/${encodeURIComponent(watchlistId)}/${encodeURIComponent(symbol)}`,
+        url: `/broker/api/v1/trading/accounts/${encodeURIComponent(accountId)}/watchlists/${encodeURIComponent(watchlistId)}/${encodeURIComponent(symbol)}`,
         method: "DELETE",
         responseHandler: async (response) => {
           await response.text();

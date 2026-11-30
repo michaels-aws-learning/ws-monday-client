@@ -14,20 +14,22 @@ const INTERACTIVE_ERRORS = new Set([
   "consent_required",
   "login_required",
   "interaction_required",
+  // Session was created without a refresh token (e.g. before offline_access
+  // was enabled); a fresh login issues one.
+  "missing_refresh_token",
 ]);
 
 function App() {
   const {
     isLoading,
-    isAuthenticated,
     logout,
     user,
     getAccessTokenSilently,
     loginWithRedirect,
   } = useAuth0();
 
-  setAccessTokenProvider(async () => {
-    const authorizationParams = { audience: import.meta.env.VITE_AUDIENCE };
+  setAccessTokenProvider(async (audience = import.meta.env.VITE_AUDIENCE) => {
+    const authorizationParams = { audience };
     try {
       const token = await getAccessTokenSilently({ authorizationParams });
       sessionStorage.removeItem(CONSENT_REDIRECT_KEY);
@@ -53,7 +55,6 @@ function App() {
 
   if (isLoading)
     return <div className="auth-loading">Loading your workspace...</div>;
-  if (!isAuthenticated) return <NotAuthenticated />;
 
   return (
     <ThemeProvider defaultTheme="system" storageKey="ws-monday-ui-theme">

@@ -309,7 +309,7 @@
   background: var(--panel);
 }
 .chart-popup-surface .price-chart {
-  height: calc(100vh - 140px);
+  height: calc(100vh - 190px);
 }
 @media (max-width: 700px) {
   .chart-toolbar,
@@ -348,5 +348,38 @@
   }
   .chart-popup-surface .price-chart {
     height: calc(100vh - 190px);
+  }
+}
+
+/* SymbolSearch used in the chart toolbar */
+.symbol-search.chart-asset-search {
+  width: 220px;
+  font-size: 10px;
+}
+.symbol-search.chart-compare-select {
+  width: 160px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #d4ddc5;
+  border-radius: 5px;
+  background: #fbfcf8;
+  font-size: 10px;
+}
+.symbol-search.chart-compare-select > svg {
+  width: 12px;
+}
+.asset-overview .chart-time-range {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding-top: 0;
+  border-top: 0;
+}
+@media (max-width: 760px) {
+  .symbol-search.chart-asset-search,
+  .symbol-search.chart-compare-select {
+    width: 100%;
+  }
+  .asset-overview .chart-time-range {
+    justify-content: flex-start;
   }
 }

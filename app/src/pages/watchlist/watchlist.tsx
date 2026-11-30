@@ -22,6 +22,15 @@ import {
   useRemoveWatchlistAssetMutation,
 } from "../../redux/api/broker-api";
 import { useBrokerAccount } from "../../redux/api/use-broker-account";
+import { useGetStockSnapshotsQuery } from "../../redux/api/market-data-api";
+import { AssetLogo } from "../../components/markets/asset-logo";
+import {
+  formatPercent,
+  formatPrice,
+  getSnapshotQuote,
+} from "../markets/market-data";
+import "../markets/markets.css";
+import "../../components/markets/market-widgets.css";
 import NotAuthenticated from "../no-auth/not-authenticated";
 import "./watchlist.css";
 
@@ -69,6 +78,25 @@ export default function Watchlist() {
   const [removeAsset, { isLoading: isRemovingAsset }] =
     useRemoveWatchlistAssetMutation();
   const watchedAssets = useMemo(() => watchlist?.assets ?? [], [watchlist]);
+  const watchedSymbols = useMemo(
+    () => watchedAssets.map((asset) => asset.symbol),
+    [watchedAssets],
+  );
+  const { data: snapshots, error: snapshotsError } = useGetStockSnapshotsQuery(
+    watchedSymbols,
+    { skip: watchedSymbols.length === 0, pollingInterval: 60_000 },
+  );
+  const quotes = useMemo(
+    () => watchedSymbols.map((symbol) => getSnapshotQuote(snapshots?.[symbol])),
+    [watchedSymbols, snapshots],
+  );
+  const quotedChanges = quotes.flatMap((quote) =>
+    quote.changePercent === undefined ? [] : [quote.changePercent],
+  );
+  const advancers = quotedChanges.filter((change) => change >= 0).length;
+  const averageChange = quotedChanges.length
+    ? quotedChanges.reduce((total, change) => total + change, 0) / quotedChanges.length
+    : undefined;
   const filteredAssets = useMemo(() => {
     const filter = query.trim().toLowerCase();
     return watchedAssets.filter((asset) =>
@@ -262,8 +290,26 @@ export default function Watchlist() {
         </div>
         <div>
           <span>Price movement</span>
-          <strong>Unavailable</strong>
-          <small>Quote data is not included in this API</small>
+          {snapshotsError ? (
+            <>
+              <strong>Unavailable</strong>
+              <small className="error-message">{getApiErrorMessage(snapshotsError)}</small>
+            </>
+          ) : averageChange === undefined ? (
+            <>
+              <strong>—</strong>
+              <small>Add assets to see today&apos;s movement</small>
+            </>
+          ) : (
+            <>
+              <strong className={averageChange >= 0 ? "market-positive" : "market-negative"}>
+                {formatPercent(averageChange)} avg
+              </strong>
+              <small>
+                {advancers} up · {quotedChanges.length - advancers} down today
+              </small>
+            </>
+          )}
         </div>
       </section>
       <section className="watchlist-panel-large panel">
@@ -305,24 +351,38 @@ export default function Watchlist() {
               <TableRow>
                 <TableHead>Asset</TableHead>
                 <TableHead>Last price</TableHead>
+                <TableHead>Today</TableHead>
                 <TableHead>Exchange</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredAssets.map((asset) => (
+              {filteredAssets.map((asset) => {
+                const quote = getSnapshotQuote(snapshots?.[asset.symbol]);
+                return (
                 <TableRow key={asset.id}>
                   <TableCell>
                     <Link className="watchlist-asset" to={`/markets/${asset.symbol}`}>
-                      <span className="watchlist-logo"><Star /></span>
+                      <AssetLogo symbol={asset.symbol} className="watchlist-logo" />
                       <span>
                         <strong>{asset.symbol}</strong>
                         <small>{asset.name}</small>
                       </span>
                     </Link>
                   </TableCell>
-                  <TableCell>Unavailable</TableCell>
+                  <TableCell>{formatPrice(quote.price)}</TableCell>
+                  <TableCell
+                    className={
+                      quote.change === undefined
+                        ? undefined
+                        : quote.change >= 0
+                          ? "market-positive"
+                          : "market-negative"
+                    }
+                  >
+                    {formatPercent(quote.changePercent)}
+                  </TableCell>
                   <TableCell>{asset.exchange}</TableCell>
                   <TableCell>{asset.tradable ? "Tradable" : "Not tradable"}</TableCell>
                   <TableCell>
@@ -337,7 +397,8 @@ export default function Watchlist() {
                     </Button>
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         ) : (

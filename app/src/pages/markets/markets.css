@@ -528,3 +528,31 @@
     font-size: 15px;
   }
 }
+
+/* Market data additions */
+a.index-card {
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+a.index-card:hover {
+  border-color: #c9d6b0;
+}
+.markets-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 13px;
+}
+.market-news {
+  margin-top: 13px;
+}
+.asset-quote {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 6px;
+}
+.asset-quote .market-positive,
+.asset-quote .market-negative {
+  font-size: 12px;
+}

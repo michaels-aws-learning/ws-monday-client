@@ -5,6 +5,13 @@ import {
   useGetWatchlistsQuery,
 } from "../../../redux/api/broker-api";
 import { useBrokerAccount } from "../../../redux/api/use-broker-account";
+import { useGetStockSnapshotsQuery } from "../../../redux/api/market-data-api";
+import {
+  formatPercent,
+  formatPrice,
+  getSnapshotQuote,
+} from "../../../pages/markets/market-data";
+import { useMemo } from "react";
 import { Button } from "../../ui/button";
 
 export const WatchlistCard = () => {
@@ -29,6 +36,21 @@ export const WatchlistCard = () => {
       watchlistId: watchlistSummary?.id ?? "",
     },
     { skip: !accountId || !watchlistSummary },
+  );
+  const previewSymbols = useMemo(
+    () => watchlist?.assets.slice(0, 3).map((asset) => asset.symbol) ?? [],
+    [watchlist],
+  );
+  const { data: snapshots } = useGetStockSnapshotsQuery(previewSymbols, {
+    skip: previewSymbols.length === 0,
+    pollingInterval: 60_000,
+  });
+  const quotes = useMemo(
+    () =>
+      Object.fromEntries(
+        previewSymbols.map((symbol) => [symbol, getSnapshotQuote(snapshots?.[symbol])]),
+      ),
+    [previewSymbols, snapshots],
   );
   const error = accountError ?? watchlistsError ?? watchlistError;
   const isLoading =
@@ -67,8 +89,16 @@ export const WatchlistCard = () => {
                 <span>{asset.name}</span>
               </div>
               <div className="watch-price">
-                <strong>{asset.exchange}</strong>
-                <span>{asset.tradable ? "Tradable" : "Not tradable"}</span>
+                <strong>{formatPrice(quotes[asset.symbol]?.price)}</strong>
+                <span
+                  className={
+                    (quotes[asset.symbol]?.change ?? 0) >= 0
+                      ? "market-positive"
+                      : "market-negative"
+                  }
+                >
+                  {formatPercent(quotes[asset.symbol]?.changePercent)}
+                </span>
               </div>
             </Link>
           ))}
