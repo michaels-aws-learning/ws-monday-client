@@ -12,7 +12,13 @@ createRoot(document.getElementById("root")!).render(
       <Auth0Provider
         domain={import.meta.env.VITE_AUTH0_DOMAIN}
         clientId={import.meta.env.VITE_AUTH0_CLIENT_ID}
+        // Persist tokens across reloads and renew them with a refresh token
+        // instead of the hidden-iframe flow, which on localhost (and in
+        // browsers that block third-party cookies) always fails with
+        // consent_required / login_required and forces a redirect.
         cacheLocation="localstorage"
+        useRefreshTokens
+        useRefreshTokensFallback={false}
         authorizationParams={{
           redirect_uri: window.location.origin,
           audience: import.meta.env.VITE_AUDIENCE,

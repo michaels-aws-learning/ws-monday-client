@@ -9,6 +9,21 @@ to the broker service root URL and `VITE_AUDIENCE` to the Auth0 API audience in
 `app/.env.local`. The deployment workflow reads these values from GitHub
 repository variables with the same names.
 
+## Market data API configuration
+
+Prices, charts, movers, news and logos come from the market data API
+(`market-data-api.openapi.json`), which proxies the Alpaca Market Data API.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `VITE_MARKET_DATA_API_BASE_URL` | Yes | Service root URL, e.g. `https://localhost:59035` locally or the API Gateway stage URL. |
+| `VITE_MARKET_DATA_AUDIENCE` | No | Auth0 audience for the market data API. Defaults to `VITE_AUDIENCE`. |
+| `VITE_MARKET_DATA_FEED` | No | Stock feed (`iex`, `sip`, `delayed_sip`, ...). Free Alpaca plans need `iex` for recent data. |
+
+Set these in `app/.env.local`, and as GitHub repository variables for the
+deployment workflow. The RTK Query slice lives in
+`src/redux/api/market-data-api.ts`.
+
 Currently, two official plugins are available:
 
 - [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)

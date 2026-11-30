@@ -43,7 +43,10 @@ jobs:
           VITE_AUTH0_CLIENT_ID: ${{ github.ref == 'refs/heads/main' && vars.VITE_AUTH0_PROD_CLIENT_ID || vars.VITE_AUTH0_DEV_CLIENT_ID }}
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_AUDIENCE: ${{ vars.VITE_AUDIENCE }}
-        
+          VITE_MARKET_DATA_API_BASE_URL: ${{ vars.VITE_MARKET_DATA_API_BASE_URL }}
+          VITE_MARKET_DATA_AUDIENCE: ${{ vars.VITE_MARKET_DATA_AUDIENCE }}
+          VITE_MARKET_DATA_FEED: ${{ vars.VITE_MARKET_DATA_FEED }}
+
         run: |
           npm ci
           npm install

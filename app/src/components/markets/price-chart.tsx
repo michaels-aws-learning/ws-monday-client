@@ -1,25 +1,31 @@
 import { useEffect, useRef } from "react";
 import { AreaSeries, BarSeries, BaselineSeries, CandlestickSeries, ColorType, HistogramSeries, LineSeries, createChart, type IChartApi, type ISeriesApi, type MouseEventParams, type SeriesType, type Time } from "lightweight-charts";
 import { Button } from "../ui/button";
-import type { MarketAsset } from "../../pages/markets/market-data";
+import {
+  chartTimeRanges,
+  comparisonColors,
+  type ChartTimeRange,
+  type MarketAsset,
+} from "../../pages/markets/market-data";
 
 export type ChartType = "candlestick" | "bar" | "line" | "area" | "baseline" | "histogram";
-export type ChartTimeRange = "1D" | "5D" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "5Y" | "ALL";
+export type { ChartTimeRange };
 
-const chartTimeRanges: ChartTimeRange[] = ["1D", "5D", "1M", "3M", "6M", "YTD", "1Y", "5Y", "ALL"];
 const noComparisons: MarketAsset[] = [];
-export const comparisonColors = ["#2b72d6", "#c64f5b", "#c39232", "#45866a"];
 
 type PriceChartProps = {
   asset: MarketAsset;
   comparisonAssets?: MarketAsset[];
   chartType?: ChartType;
-  timeRange?: ChartTimeRange;
+  /** Show time of day on the axis (intraday bars). */
+  intraday?: boolean;
+  /** Shown when the asset has no bars. */
+  emptyMessage?: string;
   drawingMode?: boolean;
   clearDrawingSignal?: number;
 };
 
-export const PriceChart = ({ asset, comparisonAssets = noComparisons, chartType = "candlestick", timeRange = "1M", drawingMode = false, clearDrawingSignal = 0 }: PriceChartProps) => {
+export const PriceChart = ({ asset, comparisonAssets = noComparisons, chartType = "candlestick", intraday = false, emptyMessage = "No price history is available for this range.", drawingMode = false, clearDrawingSignal = 0 }: PriceChartProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<SeriesType> | null>(null);
@@ -42,7 +48,7 @@ export const PriceChart = ({ asset, comparisonAssets = noComparisons, chartType 
         horzLines: { color: "#eef1eb" },
       },
       rightPriceScale: { borderColor: "#e0e4da" },
-      timeScale: { borderColor: "#e0e4da", timeVisible: false },
+      timeScale: { borderColor: "#e0e4da", timeVisible: intraday },
       crosshair: { vertLine: { color: "#b7c696" }, horzLine: { color: "#b7c696" } },
     });
 
@@ -117,31 +123,8 @@ export const PriceChart = ({ asset, comparisonAssets = noComparisons, chartType 
       chart.remove();
       chartRef.current = null;
     };
-  }, [asset, comparisonAssets, chartType]);
-
-  useEffect(() => {
-    const chart = chartRef.current;
-    if (!chart || asset.chart.length === 0) return;
-
-    const visibleCandles: Record<ChartTimeRange, number> = {
-      "1D": 1,
-      "5D": 5,
-      "1M": 22,
-      "3M": 66,
-      "6M": 132,
-      YTD: 252,
-      "1Y": 252,
-      "5Y": 1260,
-      ALL: asset.chart.length,
-    };
-    const candleCount = Math.min(visibleCandles[timeRange], asset.chart.length);
-    const lastIndex = asset.chart.length - 1;
-
-    chart.timeScale().setVisibleLogicalRange({
-      from: Math.max(0, lastIndex - candleCount + 1),
-      to: lastIndex,
-    });
-  }, [asset, comparisonAssets, timeRange, chartType]);
+    // Depend on the candles, not the whole asset, so quote refreshes don't rebuild the chart.
+  }, [asset.chart, asset.symbol, comparisonAssets, chartType, intraday]);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -179,9 +162,7 @@ export const PriceChart = ({ asset, comparisonAssets = noComparisons, chartType 
   return (
     <div className="price-chart" ref={containerRef} aria-label={`${asset.symbol} price chart`}>
       {asset.chart.length === 0 && (
-        <p className="chart-hint">
-          Price history is not included in the connected broker API.
-        </p>
+        <p className="chart-hint">{emptyMessage}</p>
       )}
     </div>
   );

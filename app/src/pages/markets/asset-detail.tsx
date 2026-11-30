@@ -1,23 +1,23 @@
 import { useAuth0 } from "@auth0/auth0-react";
 import {
-  ChevronDown,
   Maximize2,
   Minimize2,
   PencilRuler,
   Plus,
-  Search,
   ShieldCheck,
   Star,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
 import { Button } from "../../components/ui/button";
 import {
+  ChartTimeRangeControls,
   PriceChart,
-  comparisonColors,
 } from "../../components/markets/price-chart";
+import { AssetLogo } from "../../components/markets/asset-logo";
+import { NewsList } from "../../components/markets/news-list";
+import { SymbolSearch } from "../../components/markets/symbol-search";
 import {
   BuySellModal,
   type TradeOrder,
@@ -37,7 +37,20 @@ import {
   useGetWatchlistsQuery,
 } from "../../redux/api/broker-api";
 import { useBrokerAccount } from "../../redux/api/use-broker-account";
-import { toMarketAsset, type MarketAsset } from "./market-data";
+import {
+  useGetStockBarsQuery,
+  useGetStockSnapshotQuery,
+} from "../../redux/api/market-data-api";
+import {
+  comparisonColors,
+  formatPrice,
+  getRangeRequest,
+  toChartCandles,
+  toMarketAsset,
+  trimToRange,
+  type ChartTimeRange,
+  type MarketAsset,
+} from "./market-data";
 import "./markets.css";
 import "./chart-features.css";
 import "./chart-type-picker.css";
@@ -82,9 +95,9 @@ export default function AssetDetail() {
     useAddWatchlistAssetMutation();
   const [createOrder, { isLoading: isSubmittingOrder }] =
     useCreateOrderMutation();
-  const navigate = useNavigate();
   const chartPanelRef = useRef<HTMLElement>(null);
-  const [search, setSearch] = useState("");
+  const [timeRange, setTimeRange] = useState<ChartTimeRange>("1M");
+  const [comparisonSymbols, setComparisonSymbols] = useState<string[]>([]);
   const [drawingMode, setDrawingMode] = useState(false);
   const [clearDrawingSignal, setClearDrawingSignal] = useState(0);
   const [tradeSide, setTradeSide] = useState<TradeSide | null>(null);
@@ -98,8 +111,47 @@ export default function AssetDetail() {
   const [watchlistError, setWatchlistError] = useState("");
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState("");
-  const [comparisonAssets, setComparisonAssets] = useState<MarketAsset[]>([]);
-  const asset = brokerAsset ? toMarketAsset(brokerAsset) : undefined;
+  const {
+    data: snapshot,
+    error: snapshotError,
+  } = useGetStockSnapshotQuery(symbol, { pollingInterval: 30_000 });
+  const rangeRequest = useMemo(() => getRangeRequest(timeRange), [timeRange]);
+  const activeComparisonSymbols = useMemo(
+    () => comparisonSymbols.filter((item) => item !== symbol),
+    [comparisonSymbols, symbol],
+  );
+  const {
+    data: bars,
+    isFetching: isFetchingBars,
+    error: barsError,
+  } = useGetStockBarsQuery({
+    symbols: [symbol, ...activeComparisonSymbols],
+    timeframe: rangeRequest.timeframe,
+    start: rangeRequest.start,
+  });
+  // Candles are memoized apart from the quote so a snapshot refresh doesn't
+  // rebuild the chart (and wipe drawn levels / zoom).
+  const candles = useMemo(
+    () => toChartCandles(trimToRange(timeRange, bars?.[symbol])),
+    [bars, symbol, timeRange],
+  );
+  const asset = useMemo(
+    () =>
+      brokerAsset
+        ? { ...toMarketAsset(brokerAsset, snapshot), chart: candles }
+        : undefined,
+    [brokerAsset, snapshot, candles],
+  );
+  const comparisonAssets = useMemo<MarketAsset[]>(
+    () =>
+      activeComparisonSymbols.flatMap((comparisonSymbol) => {
+        const comparisonBroker = brokerAssets.find((item) => item.symbol === comparisonSymbol);
+        return comparisonBroker
+          ? [toMarketAsset(comparisonBroker, undefined, trimToRange(timeRange, bars?.[comparisonSymbol]))]
+          : [];
+      }),
+    [activeComparisonSymbols, brokerAssets, bars, timeRange],
+  );
   const isWatched = watchlist?.assets.some(
     (watchlistAsset) => watchlistAsset.symbol === symbol,
   ) ?? false;
@@ -126,17 +178,6 @@ export default function AssetDetail() {
       </div>
     );
   if (!asset) return <div className="auth-loading">Asset not found.</div>;
-
-  const handleAssetSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const nextAsset = brokerAssets.find(
-      (item) => item.symbol === search.trim().toUpperCase(),
-    );
-    if (nextAsset) {
-      navigate(`/markets/${nextAsset.symbol}`);
-      setSearch("");
-    }
-  };
 
   const toggleChartFullscreen = async () => {
     const chartPanel = chartPanelRef.current;
@@ -217,22 +258,23 @@ export default function AssetDetail() {
     }
   };
 
-  const activeComparisonAssets = comparisonAssets.filter(
-    (comparisonAsset) => comparisonAsset.symbol !== asset.symbol,
-  );
+  const activeComparisonAssets = comparisonAssets;
+  const hasChartData = asset.chart.length > 0;
+  const quoteTime = snapshot?.latestTrade?.t
+    ? new Date(snapshot.latestTrade.t).toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : undefined;
 
-  const addComparisonAsset = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const selectedAsset = brokerAssets.find(
-      (item) => item.symbol === event.target.value,
-    );
-    event.target.value = "";
-    if (!selectedAsset || selectedAsset.symbol === asset.symbol) return;
-    const comparisonAsset = toMarketAsset(selectedAsset);
-
-    setComparisonAssets((current) =>
-      current.some((item) => item.symbol === comparisonAsset.symbol)
+  const addComparisonSymbol = (comparisonSymbol: string) => {
+    if (!comparisonSymbol || comparisonSymbol === asset.symbol) return;
+    setComparisonSymbols((current) =>
+      current.includes(comparisonSymbol) || current.length >= comparisonColors.length
         ? current
-        : [...current, comparisonAsset],
+        : [...current, comparisonSymbol],
     );
   };
 
@@ -241,7 +283,7 @@ export default function AssetDetail() {
       <PreviousNav fallback="/markets" label="Back to markets" />
       <div className="asset-detail-heading">
         <div className="asset-detail-title">
-          <span className="asset-logo large">{asset.symbol.slice(0, 1)}</span>
+          <AssetLogo symbol={asset.symbol} size="large" />
           <div>
             <p className="eyebrow">
               {asset.exchange} / {asset.sector}
@@ -282,46 +324,37 @@ export default function AssetDetail() {
         <div>
           <span className="asset-price-label">{asset.symbol} price</span>
           <strong className="asset-price">{asset.price}</strong>
-          <span className="asset-change-note">
-            Live quotes are not included in the connected API.
-          </span>
+          {snapshotError ? (
+            <span className="asset-change-note error-message" role="alert">
+              Couldn't load the latest quote: {getApiErrorMessage(snapshotError)}
+            </span>
+          ) : (
+            <span className="asset-change-note">
+              <span className={asset.positive ? "market-positive" : "market-negative"}>
+                {asset.change} ({asset.changePercent})
+              </span>{" "}
+              today{quoteTime && ` · last trade ${quoteTime}`}
+            </span>
+          )}
         </div>
-        <div className="chart-range">
-          <span>Price history unavailable</span>
-        </div>
+        <ChartTimeRangeControls value={timeRange} onChange={setTimeRange} />
       </section>
       <section className="detail-chart-panel" ref={chartPanelRef}>
         <div className="chart-toolbar">
-          <form className="chart-asset-search" onSubmit={handleAssetSearch}>
-            <Search />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search another asset"
-              aria-label="Search another asset"
-            />
-          </form>
+          <SymbolSearch
+            className="chart-asset-search"
+            placeholder="Search another asset"
+          />
           <div className="chart-tools">
-            <label className="chart-compare-select">
-              <span className="sr-only">Compare with another asset</span>
-              <select value="" onChange={addComparisonAsset} disabled>
-                <option value="">Compare asset</option>
-                {brokerAssets.map((comparisonAsset) => (
-                  <option
-                    key={comparisonAsset.symbol}
-                    value={comparisonAsset.symbol}
-                    disabled={
-                      comparisonAsset.symbol === asset.symbol ||
-                      activeComparisonAssets.some(
-                        (item) => item.symbol === comparisonAsset.symbol,
-                      )
-                    }
-                  >
-                    {comparisonAsset.symbol} · {comparisonAsset.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SymbolSearch
+              className="chart-compare-select"
+              placeholder={
+                activeComparisonSymbols.length >= comparisonColors.length
+                  ? "Comparison limit reached"
+                  : "Compare asset"
+              }
+              onSelect={(selected) => addComparisonSymbol(selected.symbol)}
+            />
             <Button
               className="trade-buy"
               size="xs"
@@ -343,7 +376,7 @@ export default function AssetDetail() {
               variant="ghost"
               size="xs"
               onClick={() => setDrawingMode((active) => !active)}
-              disabled
+              disabled={!hasChartData}
             >
               <PencilRuler /> {drawingMode ? "Drawing" : "Draw level"}
             </Button>
@@ -352,7 +385,7 @@ export default function AssetDetail() {
               variant="ghost"
               size="xs"
               onClick={() => setClearDrawingSignal((signal) => signal + 1)}
-              disabled
+              disabled={!hasChartData}
             >
               Clear levels
             </Button>
@@ -378,7 +411,7 @@ export default function AssetDetail() {
         {activeComparisonAssets.length > 0 && (
           <div className="chart-comparison-legend" aria-label="Compared assets">
             {activeComparisonAssets.map((comparisonAsset) => {
-              const colorIndex = comparisonAssets.findIndex(
+              const colorIndex = activeComparisonAssets.findIndex(
                 (item) => item.symbol === comparisonAsset.symbol,
               );
               const color = comparisonColors[colorIndex % comparisonColors.length];
@@ -395,8 +428,8 @@ export default function AssetDetail() {
                     type="button"
                     aria-label={`Remove ${comparisonAsset.symbol} comparison`}
                     onClick={() =>
-                      setComparisonAssets((current) =>
-                        current.filter((item) => item.symbol !== comparisonAsset.symbol),
+                      setComparisonSymbols((current) =>
+                        current.filter((item) => item !== comparisonAsset.symbol),
                       )
                     }
                   >
@@ -412,9 +445,20 @@ export default function AssetDetail() {
             Click the chart to place a horizontal price level.
           </p>
         )}
+        {barsError && (
+          <p className="chart-hint error-message" role="alert">
+            Couldn't load price history: {getApiErrorMessage(barsError)}
+          </p>
+        )}
         <PriceChart
           asset={asset}
           comparisonAssets={comparisonAssets}
+          intraday={rangeRequest.intraday}
+          emptyMessage={
+            isFetchingBars
+              ? "Loading price history..."
+              : "No price history is available for this range."
+          }
           drawingMode={drawingMode}
           clearDrawingSignal={clearDrawingSignal}
         />
@@ -473,24 +517,24 @@ export default function AssetDetail() {
               <strong>{asset.sector}</strong>
             </span>
             <span>
-              <small>Dividend yield</small>
-              <strong>{asset.dividendYield}</strong>
+              <small>Tradable</small>
+              <strong>{brokerAsset?.tradable ? "Yes" : "No"}</strong>
             </span>
           </div>
         </section>
         <section className="detail-panel">
           <div className="section-title">
             <p className="eyebrow">Key statistics</p>
-            <h2>Financial snapshot</h2>
+            <h2>Today&apos;s session</h2>
           </div>
           <div className="stats-grid">
             <span>
-              <small>Market cap</small>
-              <strong>{asset.marketCap}</strong>
+              <small>Open</small>
+              <strong>{formatPrice(snapshot?.dailyBar?.o)}</strong>
             </span>
             <span>
-              <small>P/E ratio</small>
-              <strong>{asset.peRatio}</strong>
+              <small>Previous close</small>
+              <strong>{asset.previousClose}</strong>
             </span>
             <span>
               <small>Volume</small>
@@ -498,22 +542,29 @@ export default function AssetDetail() {
             </span>
             <span>
               <small>Day range</small>
-              <strong>Unavailable</strong>
+              <strong>{asset.dayRange}</strong>
+            </span>
+            <span>
+              <small>VWAP</small>
+              <strong>{formatPrice(snapshot?.dailyBar?.vw)}</strong>
+            </span>
+            <span>
+              <small>Bid / Ask</small>
+              <strong>
+                {snapshot?.latestQuote
+                  ? `${formatPrice(snapshot.latestQuote.bp)} / ${formatPrice(snapshot.latestQuote.ap)}`
+                  : "—"}
+              </strong>
             </span>
           </div>
         </section>
       </div>
       <section className="detail-panel financial-panel">
         <div className="section-title">
-          <p className="eyebrow">Fundamentals</p>
-          <h2>Latest financials</h2>
-          <Button variant="ghost" size="xs" disabled>
-            Quarterly <ChevronDown />
-          </Button>
+          <p className="eyebrow">In the news</p>
+          <h2>Latest {asset.symbol} news</h2>
         </div>
-        <div className="financial-grid">
-          <p>Financial statements are not included in the connected broker API.</p>
-        </div>
+        <NewsList symbols={[asset.symbol]} limit={6} />
         <div className="secure-note">
           <ShieldCheck /> Data shown is for research and informational purposes.
         </div>
