@@ -206,27 +206,6 @@ export const comparisonColors = ["#2b72d6", "#c64f5b", "#c39232", "#45866a"];
 
 // ---- Search & news helpers ----------------------------------------------
 
-/** Ranks exact symbol, then symbol prefix, then name matches. */
-export const searchAssets = (assets: BrokerAsset[], rawQuery: string, limit = 8) => {
-  const query = rawQuery.trim().toLowerCase();
-  if (!query) return [];
-  const scored: { asset: BrokerAsset; score: number }[] = [];
-  for (const asset of assets) {
-    const symbol = asset.symbol.toLowerCase();
-    const name = asset.name.toLowerCase();
-    let score = -1;
-    if (symbol === query) score = 0;
-    else if (symbol.startsWith(query)) score = 1;
-    else if (name.startsWith(query)) score = 2;
-    else if (name.includes(query)) score = 3;
-    if (score >= 0) scored.push({ asset, score });
-  }
-  return scored
-    .sort((a, b) => a.score - b.score || a.asset.symbol.length - b.asset.symbol.length)
-    .slice(0, limit)
-    .map(({ asset }) => asset);
-};
-
 const relativeTime = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
 
 /** "5 minutes ago", "3 hours ago", "yesterday", ... */

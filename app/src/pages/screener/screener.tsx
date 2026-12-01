@@ -1,10 +1,10 @@
 import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams, type SetURLSearchParams } from "react-router-dom";
-import { searchAssets } from "../markets/market-data";
 import { StockTable } from "../../components/markets/stock-table";
 import { Button } from "../../components/ui/button";
-import { getApiErrorMessage, useGetAssetsQuery, type BrokerAsset } from "../../redux/api/broker-api";
+import { getApiErrorMessage, useGetAssetsQuery } from "../../redux/api/broker-api";
+import { ASSET_SEARCH_MAX_LIMIT, useSearchAssetsQuery } from "../../redux/api/market-search-api";
 import {
   useGetMostActivesQuery,
   useGetMoversQuery,
@@ -93,7 +93,28 @@ export default function Screener() {
   }, [queryInput, filters.query, setSearchParams]);
 
   const { data: assets = [], isLoading: isLoadingAssets, error: assetsError } = useGetAssetsQuery();
-  const assetsBySymbol = useMemo(() => new Map(assets.map((asset) => [asset.symbol, asset])), [assets]);
+
+  // Searching "All U.S. stocks" goes to the Market Search API, which ranks the
+  // matches; single-value filters are sent along so the 50 results are relevant.
+  const searchesAll = filters.universe === "all" && Boolean(filters.query);
+  const assetSearch = useSearchAssetsQuery(
+    {
+      q: filters.query,
+      limit: ASSET_SEARCH_MAX_LIMIT,
+      assetClass: "us_equity",
+      status: "active",
+      exchange: filters.exchanges.length === 1 ? filters.exchanges[0] : undefined,
+      tradable: filters.attributes.includes("tradable") || undefined,
+    },
+    { skip: !searchesAll },
+  );
+  const searchResults = searchesAll ? assetSearch.currentData : undefined;
+
+  const assetsBySymbol = useMemo(() => {
+    const map = new Map(assets.map((asset) => [asset.symbol, asset]));
+    searchResults?.forEach((asset) => map.set(asset.symbol, asset));
+    return map;
+  }, [assets, searchResults]);
   const exchangeOptions = useMemo(() => {
     const counts = new Map<string, number>();
     assets.forEach((asset) => counts.set(asset.exchange, (counts.get(asset.exchange) ?? 0) + 1));
@@ -133,9 +154,9 @@ export default function Screener() {
       );
       list = ranked.map((mover) => mover.symbol);
     } else {
-      // Searching ranks by relevance (exact ticker first); otherwise alphabetical.
-      const pool: BrokerAsset[] = filters.query
-        ? searchAssets(assets, filters.query, assets.length)
+      // Search results arrive ranked by relevance (exact ticker first); otherwise alphabetical.
+      const pool = filters.query
+        ? (searchResults ?? [])
         : [...assets].sort((a, b) => a.symbol.localeCompare(b.symbol));
       const matching = pool
         .filter((asset) => matchesAssetFilters(asset, filters))
@@ -150,7 +171,7 @@ export default function Screener() {
         return matchesAssetFilters(asset, filters) && matchesQuery(symbol, asset?.name, filters.query);
       });
     return { symbols: list, extras: extrasMap, truncatedFrom: truncated };
-  }, [universe, byVolume.data, byTrades.data, movers.data, assets, assetsBySymbol, filters]);
+  }, [universe, byVolume.data, byTrades.data, movers.data, assets, assetsBySymbol, searchResults, filters]);
 
   const snapshotsQuery = useGetStockSnapshotsBatchedQuery(symbols, {
     skip: symbols.length === 0,
@@ -199,8 +220,10 @@ export default function Screener() {
     applyQuery(setSearchParams, queryInput.trim());
   };
   const filterCount = activeFilterCount(filters);
-  const isLoadingUniverse = isLoadingAssets || Boolean(sourceQuery?.isLoading);
-  const universeError = sourceQuery?.error ?? (universe === "all" ? assetsError : undefined);
+  const isLoadingUniverse =
+    isLoadingAssets || Boolean(sourceQuery?.isLoading) || (searchesAll && assetSearch.isFetching && !searchResults);
+  const universeError =
+    sourceQuery?.error ?? (searchesAll ? assetSearch.error : universe === "all" ? assetsError : undefined);
   const isLoadingQuotes = snapshotsQuery.isLoading && hasQuoteFilters(filters) === false;
   const universeInfo = universes.find((option) => option.value === universe);
 

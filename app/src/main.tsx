@@ -6,6 +6,7 @@ import { Auth0Provider } from "@auth0/auth0-react";
 import { store } from "./redux/store.ts";
 import { Provider } from "react-redux";
 import { AccountClaimsProvider } from "./context/account-claims-provider.tsx";
+import { Toaster } from "./components/ui/toast.tsx";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -26,7 +27,9 @@ createRoot(document.getElementById("root")!).render(
         }}
       >
         <AccountClaimsProvider>
-          <App />
+          <Toaster>
+            <App />
+          </Toaster>
         </AccountClaimsProvider>
       </Auth0Provider>
     </Provider>

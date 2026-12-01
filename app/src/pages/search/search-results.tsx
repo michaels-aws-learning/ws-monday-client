@@ -5,30 +5,28 @@ import { AssetLogo } from "../../components/markets/asset-logo";
 import { NewsList } from "../../components/markets/news-list";
 import { StockTable } from "../../components/markets/stock-table";
 import { Button } from "../../components/ui/button";
-import { getApiErrorMessage, useGetAssetsQuery } from "../../redux/api/broker-api";
+import { getApiErrorMessage } from "../../redux/api/broker-api";
 import { useGetStockSnapshotsBatchedQuery } from "../../redux/api/market-data-api";
 import {
-  formatCompact,
-  formatPercent,
-  formatPrice,
-  formatSignedPrice,
-  searchAssets,
-} from "../markets/market-data";
+  ASSET_SEARCH_EXCHANGES,
+  ASSET_SEARCH_MAX_LIMIT,
+  toSearchQuery,
+  useSearchAssetsQuery,
+} from "../../redux/api/market-search-api";
+import { formatCompact, formatPercent, formatPrice, formatSignedPrice } from "../markets/market-data";
 import { buildRows, sortRows, type SortDirection, type SortKey } from "../screener/stock-rows";
 import "../screener/screener.css";
 import "../../components/markets/market-widgets.css";
 import "./search-results.css";
 
 const PAGE_SIZE = 25;
-/** Quotes are fetched for at most this many of the best matches. */
-const QUOTE_LIMIT = 300;
 const SUGGESTIONS = ["AAPL", "NVDA", "MSFT", "TSLA", "SPY", "QQQ", "AMZN", "META"];
 const sortKeys: SortKey[] = ["rank", "symbol", "price", "change", "changePercent", "volume"];
 
 export default function SearchResults() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const query = searchParams.get("q")?.trim() ?? "";
+  const query = toSearchQuery(searchParams.get("q") ?? "");
   const exchange = searchParams.get("ex") ?? "";
   const tradableOnly = searchParams.get("tradable") === "1";
   const sortParam = searchParams.get("sort") as SortKey | null;
@@ -53,18 +51,25 @@ export default function SearchResults() {
     setSearchParams(next);
   };
 
-  const { data: assets = [], isLoading: isLoadingAssets, error: assetsError } = useGetAssetsQuery();
-  const assetsBySymbol = useMemo(() => new Map(assets.map((asset) => [asset.symbol, asset])), [assets]);
-  const exchanges = useMemo(() => [...new Set(assets.map((asset) => asset.exchange))].sort(), [assets]);
-
-  const matches = useMemo(
-    () =>
-      searchAssets(assets, query, assets.length).filter(
-        (asset) => (!exchange || asset.exchange === exchange) && (!tradableOnly || asset.tradable),
-      ),
-    [assets, query, exchange, tradableOnly],
+  // The Market Search API ranks results (symbol prefix, then name) and applies the filters.
+  const {
+    currentData,
+    isFetching: isLoadingAssets,
+    error: assetsError,
+  } = useSearchAssetsQuery(
+    {
+      q: query,
+      limit: ASSET_SEARCH_MAX_LIMIT,
+      assetClass: "us_equity",
+      status: "active",
+      exchange: exchange || undefined,
+      tradable: tradableOnly || undefined,
+    },
+    { skip: !query },
   );
-  const quotedSymbols = useMemo(() => matches.slice(0, QUOTE_LIMIT).map((asset) => asset.symbol), [matches]);
+  const matches = useMemo(() => currentData ?? [], [currentData]);
+  const assetsBySymbol = useMemo(() => new Map(matches.map((asset) => [asset.symbol, asset])), [matches]);
+  const quotedSymbols = useMemo(() => matches.map((asset) => asset.symbol), [matches]);
   const snapshotsQuery = useGetStockSnapshotsBatchedQuery(quotedSymbols, {
     skip: quotedSymbols.length === 0,
     pollingInterval: 60_000,
@@ -108,7 +113,8 @@ export default function SearchResults() {
           <h1>{query ? <>Results for “{query}”</> : "Search stocks"}</h1>
           {query && !isLoadingAssets && (
             <p className="subheading">
-              {matches.length.toLocaleString()} {matches.length === 1 ? "match" : "matches"} by symbol or company name
+              {matches.length >= ASSET_SEARCH_MAX_LIMIT ? `Top ${ASSET_SEARCH_MAX_LIMIT}` : matches.length.toLocaleString()}{" "}
+              {matches.length === 1 ? "match" : "matches"} by symbol or company name
             </p>
           )}
         </div>
@@ -133,7 +139,7 @@ export default function SearchResults() {
 
       {!query ? (
         <section className="panel search-empty">
-          <p>Search across every U.S. stock and ETF your broker lists. Try a ticker or company name:</p>
+          <p>Search across every active U.S. stock and ETF. Try a ticker or company name:</p>
           <div className="screener-presets">
             {SUGGESTIONS.map((symbol) => (
               <button key={symbol} type="button" onClick={() => setSearchParams({ q: symbol })}>
@@ -174,7 +180,7 @@ export default function SearchResults() {
                   aria-label="Exchange"
                 >
                   <option value="">All exchanges</option>
-                  {exchanges.map((value) => (
+                  {ASSET_SEARCH_EXCHANGES.map((value) => (
                     <option key={value} value={value}>{value}</option>
                   ))}
                 </select>
@@ -188,9 +194,9 @@ export default function SearchResults() {
                 </label>
                 {snapshotsQuery.isFetching && <span className="screener-muted">Loading quotes…</span>}
               </div>
-              {matches.length > QUOTE_LIMIT && (
+              {matches.length >= ASSET_SEARCH_MAX_LIMIT && (
                 <p className="screener-notice">
-                  Quotes are shown for the {QUOTE_LIMIT} best matches. Refine your search to see prices for the rest.
+                  Showing the {ASSET_SEARCH_MAX_LIMIT} best matches. Refine your search or filter by exchange to narrow it down.
                 </p>
               )}
               {snapshotsQuery.error && (
@@ -230,7 +236,7 @@ export default function SearchResults() {
               <aside className="panel search-news" aria-label="Related news">
                 <p className="eyebrow">Related news</p>
                 <h2>{newsSymbols.join(", ")}</h2>
-                <NewsList symbols={newsSymbols} limit={6} showSummary={false} />
+                <NewsList symbols={newsSymbols} limit={6} />
               </aside>
             )}
           </div>

@@ -1,4 +1,4 @@
-import { ChevronRight, Clock3, Eye, LayoutGrid, LogOut, MoreHorizontal, Settings2, SlidersHorizontal, TrendingUp, UserRound, WalletCards } from "lucide-react";
+import { ChevronRight, Clock3, Eye, LayoutGrid, LogOut, MoreHorizontal, Newspaper, Settings2, SlidersHorizontal, TrendingUp, UserRound, WalletCards } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui/button";
 import { NavLink } from "react-router-dom";
@@ -43,6 +43,7 @@ export const SideNav = ({ user, onLogout }: SideNavProps) => {
                 <p className="nav-label nav-spaced">Tools</p>
                 <NavLink to="/markets" className={navClass}><TrendingUp /> Markets</NavLink>
                 <NavLink to="/screener" className={navClass}><SlidersHorizontal /> Screener</NavLink>
+                <NavLink to="/news" className={navClass}><Newspaper /> News</NavLink>
             </nav>
             <div className="sidebar-bottom">
                 <div className="cash-card">

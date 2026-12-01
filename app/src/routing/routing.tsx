@@ -12,6 +12,7 @@ import Account from "../pages/account/account";
 import Settings from "../pages/settings/settings";
 import Screener from "../pages/screener/screener";
 import SearchResults from "../pages/search/search-results";
+import News from "../pages/news/news";
 
 export const Routing = () => {
   return (
@@ -25,6 +26,7 @@ export const Routing = () => {
         <Route path="/markets/:symbol" element={<AssetDetail />} />
         <Route path="/screener" element={<UserProtectedRoute><Screener /></UserProtectedRoute>} />
         <Route path="/search" element={<UserProtectedRoute><SearchResults /></UserProtectedRoute>} />
+        <Route path="/news" element={<UserProtectedRoute><News /></UserProtectedRoute>} />
         <Route path="/watchlist" element={<UserProtectedRoute><Watchlist /></UserProtectedRoute>} />
         <Route path="/activity" element={<UserProtectedRoute><Activity /></UserProtectedRoute>} />
         <Route path="/account" element={<UserProtectedRoute><Account /></UserProtectedRoute>} />

@@ -1,18 +1,23 @@
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "../../../redux/api/broker-api";
-import { useGetNewsQuery } from "../../../redux/api/market-data-api";
-import { formatNewsAge } from "../../../pages/markets/market-data";
+import { useGetTopicNewsQuery } from "../../../redux/api/market-data-api";
+import { dedupeArticles, formatArticleAge, safeUrl } from "../../../pages/news/news-model";
 
+/** Top three business headlines, linking through to the News page. */
 export const MarketBrief = () => {
-  const { data: news = [], isLoading, error } = useGetNewsQuery({ limit: 3 });
+  const { data, isLoading, error } = useGetTopicNewsQuery(
+    { topic: "business", limit: 6 },
+    { pollingInterval: 5 * 60_000 },
+  );
+  const news = dedupeArticles(data).slice(0, 3);
 
   return (
     <section className="news-strip">
       <div className="news-title">
         <span className="eyebrow">Market brief</span>
         <strong>
-          <Link to="/markets">Latest news</Link>
+          <Link to="/news">Latest news</Link>
         </strong>
       </div>
       {isLoading ? (
@@ -24,27 +29,30 @@ export const MarketBrief = () => {
       ) : news.length === 0 ? (
         <div className="news-item"><p>No recent news.</p></div>
       ) : (
-        news.map((article, index) => (
-          <div className="news-item" key={article.id}>
-            <span className={index % 2 ? "news-tag green" : "news-tag"}>
-              {article.symbols[0] ?? article.source.toUpperCase()}
-            </span>
-            <p title={article.headline}>
-              {article.headline}{" "}
-              <small>· {formatNewsAge(article.created_at)}</small>
-            </p>
-            {article.url && (
-              <a
-                href={article.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Open article: ${article.headline}`}
-              >
-                <ExternalLink />
-              </a>
-            )}
-          </div>
-        ))
+        news.map((article, index) => {
+          const href = safeUrl(article.url);
+          return (
+            <div className="news-item" key={article.id ?? article.url}>
+              <span className={index % 2 ? "news-tag green" : "news-tag"}>
+                {(article.source ?? "News").toUpperCase()}
+              </span>
+              <p title={article.title}>
+                {article.title}{" "}
+                {article.published_at && <small>· {formatArticleAge(article.published_at)}</small>}
+              </p>
+              {href && (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Open article: ${article.title}`}
+                >
+                  <ExternalLink />
+                </a>
+              )}
+            </div>
+          );
+        })
       )}
     </section>
   );

@@ -205,6 +205,16 @@
   color: #5e8f61;
   font-weight: 750;
 }
+.news-list .news-meta a.news-symbol {
+  font-size: 10px;
+  text-decoration: none;
+}
+.news-list .news-meta a.news-symbol:hover {
+  text-decoration: underline;
+}
+.news-meta time {
+  color: inherit;
+}
 
 @media (max-width: 1100px) {
   .market-lists {

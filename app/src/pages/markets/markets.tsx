@@ -20,8 +20,13 @@ import {
   formatPercent,
   formatPrice,
   getSnapshotQuote,
-  searchAssets,
 } from "./market-data";
+import {
+  ASSET_SEARCH_MAX_LIMIT,
+  toSearchQuery,
+  useSearchAssetsQuery,
+} from "../../redux/api/market-search-api";
+import { useDebouncedValue } from "../../hooks/use-debounced-value";
 import "./markets.css";
 import "../../components/markets/market-widgets.css";
 
@@ -45,11 +50,24 @@ export default function Markets() {
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
+  // Typed searches go to the Market Search API; the featured list uses the broker asset list.
+  const searchText = useDebouncedValue(toSearchQuery(search), 250);
+  const assetSearch = useSearchAssetsQuery(
+    { q: searchText, limit: ASSET_SEARCH_MAX_LIMIT, assetClass: "us_equity", status: "active" },
+    { skip: !searchText },
+  );
+  const isSearching = Boolean(toSearchQuery(search));
+  const searchResults = searchText ? assetSearch.currentData : undefined;
+
   const matchingAssets = useMemo<BrokerAsset[]>(() => {
-    if (search.trim()) return searchAssets(assets, search, assets.length);
+    if (isSearching) return searchResults ?? [];
     const bySymbol = new Map(assets.map((asset) => [asset.symbol, asset]));
     return FEATURED_SYMBOLS.flatMap((symbol) => bySymbol.get(symbol) ?? []);
-  }, [assets, search]);
+  }, [assets, isSearching, searchResults]);
+  const listLoading = isSearching
+    ? searchText !== toSearchQuery(search) || (assetSearch.isFetching && !searchResults)
+    : isLoadingAssets;
+  const listError = isSearching ? assetSearch.error : assetsError;
   const visibleAssets = matchingAssets.slice(0, visibleCount);
   const visibleSymbols = useMemo(
     () => visibleAssets.map((asset) => asset.symbol),
@@ -148,11 +166,13 @@ export default function Markets() {
           <span>Volume</span>
           <span>Exchange</span>
         </div>
-        {isLoadingAssets ? (
-          <p role="status" className="auth-loading">Loading assets...</p>
-        ) : assetsError ? (
+        {listLoading ? (
+          <p role="status" className="auth-loading">
+            {isSearching ? "Searching..." : "Loading assets..."}
+          </p>
+        ) : listError ? (
           <p role="alert" className="auth-loading error-message">
-            {getApiErrorMessage(assetsError)}
+            {getApiErrorMessage(listError)}
           </p>
         ) : visibleAssets.length ? (
           visibleAssets.map((asset) => {
@@ -209,8 +229,11 @@ export default function Markets() {
 
       <section className="market-list market-news" aria-label="Market news">
         <p className="eyebrow">Market pulse</p>
-        <h3>Latest news</h3>
-        <NewsList limit={8} />
+        <h3>
+          Business headlines{" "}
+          <Link to="/news" className="screener-link">All news</Link>
+        </h3>
+        <NewsList topic="business" limit={8} />
       </section>
     </main>
   );
