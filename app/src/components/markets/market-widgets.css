@@ -83,6 +83,25 @@
   color: var(--muted);
   cursor: default;
 }
+.symbol-search-results li.symbol-search-see-all {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  border-top: 1px solid #edf0e9;
+  border-radius: 0 0 5px 5px;
+}
+.symbol-search-results li.symbol-search-see-all svg {
+  position: static;
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+  transform: none;
+}
+.symbol-search-results li.symbol-search-see-all span {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
 
 /* Logo image inside the existing .asset-logo tile */
 .asset-logo.has-image {

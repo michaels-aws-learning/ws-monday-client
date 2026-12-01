@@ -113,6 +113,9 @@ const historicalFeeds = new Set(["iex", "sip", "otc", "boats"]);
 const historicalFeed =
   stockFeed && historicalFeeds.has(stockFeed) ? stockFeed : undefined;
 
+/** Symbols per snapshot request when fetching large symbol lists. */
+const SNAPSHOT_BATCH_SIZE = 100;
+
 /** Stop paging bars after this many pages to bound a single chart request. */
 const MAX_BAR_PAGES = 10;
 
@@ -133,6 +136,39 @@ export const marketDataApi = createApi({
         url: "/api/v2/stocks/snapshots",
         params: { symbols: symbolsParam(symbols), ...(stockFeed ? { feed: stockFeed } : {}) },
       }),
+    }),
+    /**
+     * Snapshots for many symbols (screener / search results), fetched in
+     * parallel batches so the symbols query string stays a safe length.
+     * Returns whatever batches succeeded; fails only if every batch fails.
+     */
+    getStockSnapshotsBatched: builder.query<StockSnapshots, string[]>({
+      async queryFn(symbols, _api, _extra, baseQuery) {
+        const unique = [...new Set(symbols.map((symbol) => symbol.toUpperCase()))].sort();
+        if (unique.length === 0) return { data: {} };
+
+        const batches: string[][] = [];
+        for (let index = 0; index < unique.length; index += SNAPSHOT_BATCH_SIZE)
+          batches.push(unique.slice(index, index + SNAPSHOT_BATCH_SIZE));
+
+        const results = await Promise.all(
+          batches.map((batch) =>
+            baseQuery({
+              url: "/api/v2/stocks/snapshots",
+              params: { symbols: batch.join(","), ...(stockFeed ? { feed: stockFeed } : {}) },
+            }),
+          ),
+        );
+
+        const snapshots: StockSnapshots = {};
+        let firstError: FetchBaseQueryError | undefined;
+        for (const result of results) {
+          if (result.error) firstError ??= result.error as FetchBaseQueryError;
+          else Object.assign(snapshots, result.data as StockSnapshots);
+        }
+        if (firstError && Object.keys(snapshots).length === 0) return { error: firstError };
+        return { data: snapshots };
+      },
     }),
     getStockSnapshot: builder.query<StockSnapshot, string>({
       query: (symbol) => ({
@@ -215,6 +251,7 @@ export const marketDataApi = createApi({
 
 export const {
   useGetStockSnapshotsQuery,
+  useGetStockSnapshotsBatchedQuery,
   useGetStockSnapshotQuery,
   useGetStockBarsQuery,
   useGetMoversQuery,

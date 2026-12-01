@@ -10,9 +10,9 @@ import NotAuthenticated from "../no-auth/not-authenticated";
 import {
   getApiErrorMessage,
   useGetAssetsQuery,
-  useGetMarketClockQuery,
   type BrokerAsset,
 } from "../../redux/api/broker-api";
+import { useMarketStatus } from "../../redux/api/use-market-status";
 import { useGetStockSnapshotsQuery } from "../../redux/api/market-data-api";
 import {
   INDEX_PROXIES,
@@ -34,14 +34,6 @@ const FEATURED_SYMBOLS = [
   "AMD", "KO", "PEP", "DIS", "INTC",
 ];
 
-const phaseLabels: Record<string, string> = {
-  closed: "Market closed",
-  pre: "Pre-market",
-  core: "Market open",
-  lunch: "Market break",
-  post: "After hours",
-};
-
 export default function Markets() {
   const { isLoading, isAuthenticated, error: authError } = useAuth0();
   const {
@@ -49,18 +41,9 @@ export default function Markets() {
     isLoading: isLoadingAssets,
     error: assetsError,
   } = useGetAssetsQuery();
-  const { data: marketClock, error: clockError } = useGetMarketClockQuery();
+  const marketStatus = useMarketStatus();
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-
-  const clock = marketClock?.clocks[0];
-  const phaseLabel = clock ? phaseLabels[clock.phase] ?? "Market status" : undefined;
-  const phaseUntil = clock?.phase_until
-    ? new Date(clock.phase_until).toLocaleTimeString(undefined, {
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : undefined;
 
   const matchingAssets = useMemo<BrokerAsset[]>(() => {
     if (search.trim()) return searchAssets(assets, search, assets.length);
@@ -101,17 +84,13 @@ export default function Markets() {
             Live prices, movers and news for U.S. equities.
           </p>
         </div>
-        <div className="markets-open">
+        <div className="markets-open" data-phase={marketStatus.phase}>
           <span />
-          {clock
-            ? phaseLabel
-            : clockError
-              ? "Market status unavailable"
-              : "Loading market status"}
-          {clockError ? (
-            <small role="alert">{getApiErrorMessage(clockError)}</small>
+          {marketStatus.label}
+          {marketStatus.error ? (
+            <small role="alert">{getApiErrorMessage(marketStatus.error)}</small>
           ) : (
-            phaseUntil && <small>Next phase at {phaseUntil}</small>
+            marketStatus.detail && <small>{marketStatus.detail}</small>
           )}
         </div>
       </div>

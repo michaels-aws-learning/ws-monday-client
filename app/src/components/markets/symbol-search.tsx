@@ -53,16 +53,33 @@ export const SymbolSearch = ({
     else navigate(`/markets/${asset.symbol}`);
   };
 
+  // In navigation mode the list ends with a "See all results" option.
+  const showSeeAll = !onSelect && query.trim().length > 0;
+  const seeAllIndex = results.length;
+  const lastIndex = showSeeAll ? seeAllIndex : results.length - 1;
+
+  const openResultsPage = () => {
+    const q = query.trim();
+    setQuery("");
+    setOpen(false);
+    inputRef.current?.blur();
+    navigate(`/search?q=${encodeURIComponent(q)}`);
+  };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setOpen(true);
-      setActiveIndex((index) => Math.min(index + 1, results.length - 1));
+      setActiveIndex((index) => Math.min(index + 1, lastIndex));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActiveIndex((index) => Math.max(index - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
+      if (showSeeAll && (activeIndex === seeAllIndex || results.length === 0)) {
+        openResultsPage();
+        return;
+      }
       const asset = results[activeIndex] ?? results[0];
       if (asset) select(asset);
     } else if (event.key === "Escape") {
@@ -123,6 +140,21 @@ export const SymbolSearch = ({
                 <small>{asset.exchange}</small>
               </li>
             ))
+          )}
+          {showSeeAll && !isLoading && !isError && (
+            <li
+              role="option"
+              aria-selected={activeIndex === seeAllIndex}
+              className={`symbol-search-see-all${activeIndex === seeAllIndex ? " active" : ""}`}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                openResultsPage();
+              }}
+              onMouseEnter={() => setActiveIndex(seeAllIndex)}
+            >
+              <Search aria-hidden="true" />
+              <span>See all results for “{query.trim()}”</span>
+            </li>
           )}
         </ul>
       )}

@@ -1,20 +1,10 @@
 import { Bell, Menu } from "lucide-react";
 import { Button } from "../ui/button";
 import { SymbolSearch } from "../markets/symbol-search";
-import { useGetMarketClockQuery } from "../../redux/api/broker-api";
-
-const phaseLabels: Record<string, string> = {
-  closed: "Market closed",
-  pre: "Pre-market",
-  core: "Market open",
-  lunch: "Market break",
-  post: "After hours",
-};
+import { useMarketStatus } from "../../redux/api/use-market-status";
 
 export const TopNav = () => {
-    const { data } = useGetMarketClockQuery();
-    const phase = data?.clocks[0]?.phase;
-    const status = phase ? phaseLabels[phase] ?? "Market status" : "Market status";
+    const { phase, label, detail } = useMarketStatus();
 
     return (
         <header className="topbar">
@@ -24,7 +14,14 @@ export const TopNav = () => {
             <SymbolSearch className="search-bar" enableShortcut showShortcutHint />
             <div className="top-actions">
                 <Button className="icon-button" aria-label="Notifications"><Bell /><i /></Button>
-                <Button className="market-status" data-phase={phase}><span /> {status}</Button>
+                <Button
+                    className="market-status"
+                    data-phase={phase}
+                    title={detail}
+                    aria-label={detail ? `${label}. ${detail}` : label}
+                >
+                    <span /> {label}
+                </Button>
                 <Button className="mobile-menu" aria-label="Open menu"><Menu /></Button>
             </div>
         </header>
