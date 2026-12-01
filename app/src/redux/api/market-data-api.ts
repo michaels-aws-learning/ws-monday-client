@@ -85,6 +85,67 @@ export interface NewsArticle {
   url?: string | null;
 }
 
+// ---- Google News (our own endpoints, market-data-own-endpoints.openapi.json) ----
+
+/** One article from the Google News RSS feeds. `url` redirects to the publisher. */
+export interface GoogleNewsArticle {
+  /** Headline, without Google's " - Publisher" suffix. */
+  title: string;
+  url: string;
+  source: string | null;
+  source_url: string | null;
+  /** UTC date-time. */
+  published_at: string | null;
+  /** Stable Google article id, for de-duplicating across symbols. */
+  id: string | null;
+}
+
+/** News for one symbol. When its feed failed, `articles` is empty and `error` is set. */
+export interface SymbolNews {
+  symbol: string;
+  query: string;
+  articles: GoogleNewsArticle[];
+  error: string | null;
+}
+
+interface GoogleNewsResponse {
+  news: SymbolNews[];
+}
+
+interface NewsFeedResponse {
+  feed: string;
+  articles: GoogleNewsArticle[];
+}
+
+export const NEWS_TOPICS = [
+  "business",
+  "technology",
+  "world",
+  "nation",
+  "science",
+  "health",
+  "entertainment",
+  "sports",
+] as const;
+export type NewsTopic = (typeof NEWS_TOPICS)[number];
+
+/** `12h`, `1d`, `7d`, ... (1-999 hours or days). */
+export type NewsWindow = `${number}${"h" | "d"}`;
+
+export type SymbolNewsRequest = {
+  symbols: string[];
+  /** Articles per symbol, 1-50 (default 10). */
+  limit?: number;
+  when?: NewsWindow;
+  /** One publisher domain, e.g. `reuters.com`. */
+  site?: string;
+};
+
+/** The symbol-news endpoint accepts at most this many symbols per request. */
+const NEWS_SYMBOLS_PER_REQUEST = 10;
+const clampNewsLimit = (limit: number | undefined) =>
+  limit === undefined ? undefined : Math.min(Math.max(Math.floor(limit), 1), 50);
+
 interface NewsResponse {
   news: NewsArticle[];
   next_page_token: string | null;
@@ -113,6 +174,9 @@ const historicalFeeds = new Set(["iex", "sip", "otc", "boats"]);
 const historicalFeed =
   stockFeed && historicalFeeds.has(stockFeed) ? stockFeed : undefined;
 
+/** Symbols per snapshot request when fetching large symbol lists. */
+const SNAPSHOT_BATCH_SIZE = 100;
+
 /** Stop paging bars after this many pages to bound a single chart request. */
 const MAX_BAR_PAGES = 10;
 
@@ -133,6 +197,39 @@ export const marketDataApi = createApi({
         url: "/api/v2/stocks/snapshots",
         params: { symbols: symbolsParam(symbols), ...(stockFeed ? { feed: stockFeed } : {}) },
       }),
+    }),
+    /**
+     * Snapshots for many symbols (screener / search results), fetched in
+     * parallel batches so the symbols query string stays a safe length.
+     * Returns whatever batches succeeded; fails only if every batch fails.
+     */
+    getStockSnapshotsBatched: builder.query<StockSnapshots, string[]>({
+      async queryFn(symbols, _api, _extra, baseQuery) {
+        const unique = [...new Set(symbols.map((symbol) => symbol.toUpperCase()))].sort();
+        if (unique.length === 0) return { data: {} };
+
+        const batches: string[][] = [];
+        for (let index = 0; index < unique.length; index += SNAPSHOT_BATCH_SIZE)
+          batches.push(unique.slice(index, index + SNAPSHOT_BATCH_SIZE));
+
+        const results = await Promise.all(
+          batches.map((batch) =>
+            baseQuery({
+              url: "/api/v2/stocks/snapshots",
+              params: { symbols: batch.join(","), ...(stockFeed ? { feed: stockFeed } : {}) },
+            }),
+          ),
+        );
+
+        const snapshots: StockSnapshots = {};
+        let firstError: FetchBaseQueryError | undefined;
+        for (const result of results) {
+          if (result.error) firstError ??= result.error as FetchBaseQueryError;
+          else Object.assign(snapshots, result.data as StockSnapshots);
+        }
+        if (firstError && Object.keys(snapshots).length === 0) return { error: firstError };
+        return { data: snapshots };
+      },
     }),
     getStockSnapshot: builder.query<StockSnapshot, string>({
       query: (symbol) => ({
@@ -199,6 +296,69 @@ export const marketDataApi = createApi({
       }),
       transformResponse: (response: NewsResponse) => response.news ?? [],
     }),
+    /**
+     * Google News for each symbol, in request order. Lists over 10 symbols are
+     * split into parallel requests. A symbol whose feed failed comes back with
+     * `error` set; the query fails only if every request fails.
+     */
+    getSymbolNews: builder.query<SymbolNews[], SymbolNewsRequest>({
+      async queryFn({ symbols, limit, when, site }, _api, _extra, baseQuery) {
+        const unique = [...new Set(symbols.map((symbol) => symbol.trim().toUpperCase()).filter(Boolean))];
+        if (unique.length === 0) return { data: [] };
+
+        const batches: string[][] = [];
+        for (let index = 0; index < unique.length; index += NEWS_SYMBOLS_PER_REQUEST)
+          batches.push(unique.slice(index, index + NEWS_SYMBOLS_PER_REQUEST));
+
+        const results = await Promise.all(
+          batches.map((batch) =>
+            baseQuery({
+              url: "/api/v1/news/google",
+              params: {
+                symbols: batch.join(","),
+                ...(clampNewsLimit(limit) ? { limit: clampNewsLimit(limit) } : {}),
+                ...(when ? { when } : {}),
+                ...(site ? { site } : {}),
+              },
+            }),
+          ),
+        );
+
+        const news: SymbolNews[] = [];
+        let firstError: FetchBaseQueryError | undefined;
+        results.forEach((result, index) => {
+          if (result.error) {
+            firstError ??= result.error as FetchBaseQueryError;
+            batches[index].forEach((symbol) =>
+              news.push({ symbol, query: `${symbol} stock`, articles: [], error: "News is unavailable right now." }),
+            );
+          } else {
+            news.push(...((result.data as GoogleNewsResponse).news ?? []));
+          }
+        });
+        if (firstError && news.every((entry) => entry.error)) return { error: firstError };
+        return { data: news };
+      },
+      keepUnusedDataFor: 5 * 60,
+    }),
+    /** Google News front page (general news, not only markets). */
+    getTopNews: builder.query<GoogleNewsArticle[], number | void>({
+      query: (limit) => ({
+        url: "/api/v1/news/google/top",
+        params: clampNewsLimit(limit ?? undefined) ? { limit: clampNewsLimit(limit ?? undefined) } : undefined,
+      }),
+      transformResponse: (response: NewsFeedResponse) => response.articles ?? [],
+      keepUnusedDataFor: 5 * 60,
+    }),
+    /** Top stories of one Google News section; `business` for markets and the economy. */
+    getTopicNews: builder.query<GoogleNewsArticle[], { topic: NewsTopic; limit?: number }>({
+      query: ({ topic, limit }) => ({
+        url: `/api/v1/news/google/topics/${encodeURIComponent(topic)}`,
+        params: clampNewsLimit(limit) ? { limit: clampNewsLimit(limit) } : undefined,
+      }),
+      transformResponse: (response: NewsFeedResponse) => response.articles ?? [],
+      keepUnusedDataFor: 5 * 60,
+    }),
     /** Company logo as an object URL usable in `<img src>`. */
     getLogo: builder.query<string, string>({
       query: (symbol) => ({
@@ -215,10 +375,14 @@ export const marketDataApi = createApi({
 
 export const {
   useGetStockSnapshotsQuery,
+  useGetStockSnapshotsBatchedQuery,
   useGetStockSnapshotQuery,
   useGetStockBarsQuery,
   useGetMoversQuery,
   useGetMostActivesQuery,
   useGetNewsQuery,
+  useGetSymbolNewsQuery,
+  useGetTopNewsQuery,
+  useGetTopicNewsQuery,
   useGetLogoQuery,
 } = marketDataApi;

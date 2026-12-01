@@ -1,6 +1,7 @@
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { useMemo } from "react";
-import { getApiErrorMessage, useGetMarketClockQuery } from "../../redux/api/broker-api";
+import { getApiErrorMessage } from "../../redux/api/broker-api";
+import { useMarketStatus } from "../../redux/api/use-market-status";
 import { useGetStockSnapshotsQuery } from "../../redux/api/market-data-api";
 import {
   INDEX_PROXIES,
@@ -9,19 +10,11 @@ import {
   getSnapshotQuote,
 } from "../../pages/markets/market-data";
 
-const phaseLabels: Record<string, string> = {
-  closed: "Market closed",
-  pre: "Pre-market",
-  core: "Market open",
-  lunch: "Market break",
-  post: "After hours",
-};
-
 /** Extra liquid names shown after the index proxies. */
 const TICKER_SYMBOLS = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA"];
 
 export const MarketTicker = () => {
-  const { data, error, isLoading } = useGetMarketClockQuery();
+  const { label: status, detail, isOpen, error } = useMarketStatus();
   const symbols = useMemo(
     () => [...INDEX_PROXIES.map(({ symbol }) => symbol), ...TICKER_SYMBOLS],
     [],
@@ -29,19 +22,6 @@ export const MarketTicker = () => {
   const { data: snapshots } = useGetStockSnapshotsQuery(symbols, {
     pollingInterval: 60_000,
   });
-
-  const clock = data?.clocks[0];
-  const status = clock
-    ? phaseLabels[clock.phase] ?? "Market status unavailable"
-    : isLoading
-      ? "Loading market status"
-      : "Market status unavailable";
-  const nextTransition =
-    clock?.phase_until &&
-    new Date(clock.phase_until).toLocaleTimeString(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-    });
 
   const quoteItems = symbols.flatMap((symbol) => {
     const quote = getSnapshotQuote(snapshots?.[symbol]);
@@ -58,12 +38,8 @@ export const MarketTicker = () => {
       <div className="ticker-item">
         <span className="ticker-symbol">MARKET STATUS</span>
         <strong>{status}</strong>
-        <span className={error ? "ticker-negative" : "ticker-positive"}>
-          {error
-            ? getApiErrorMessage(error)
-            : nextTransition
-              ? `Next phase ${nextTransition}`
-              : ""}
+        <span className={error || !isOpen ? "ticker-negative" : "ticker-positive"}>
+          {error ? getApiErrorMessage(error) : detail ?? ""}
         </span>
       </div>
       {quoteItems.map((item) => (

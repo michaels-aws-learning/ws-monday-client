@@ -10,9 +10,9 @@ import NotAuthenticated from "../no-auth/not-authenticated";
 import {
   getApiErrorMessage,
   useGetAssetsQuery,
-  useGetMarketClockQuery,
   type BrokerAsset,
 } from "../../redux/api/broker-api";
+import { useMarketStatus } from "../../redux/api/use-market-status";
 import { useGetStockSnapshotsQuery } from "../../redux/api/market-data-api";
 import {
   INDEX_PROXIES,
@@ -20,8 +20,13 @@ import {
   formatPercent,
   formatPrice,
   getSnapshotQuote,
-  searchAssets,
 } from "./market-data";
+import {
+  ASSET_SEARCH_MAX_LIMIT,
+  toSearchQuery,
+  useSearchAssetsQuery,
+} from "../../redux/api/market-search-api";
+import { useDebouncedValue } from "../../hooks/use-debounced-value";
 import "./markets.css";
 import "../../components/markets/market-widgets.css";
 
@@ -34,14 +39,6 @@ const FEATURED_SYMBOLS = [
   "AMD", "KO", "PEP", "DIS", "INTC",
 ];
 
-const phaseLabels: Record<string, string> = {
-  closed: "Market closed",
-  pre: "Pre-market",
-  core: "Market open",
-  lunch: "Market break",
-  post: "After hours",
-};
-
 export default function Markets() {
   const { isLoading, isAuthenticated, error: authError } = useAuth0();
   const {
@@ -49,24 +46,28 @@ export default function Markets() {
     isLoading: isLoadingAssets,
     error: assetsError,
   } = useGetAssetsQuery();
-  const { data: marketClock, error: clockError } = useGetMarketClockQuery();
+  const marketStatus = useMarketStatus();
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const clock = marketClock?.clocks[0];
-  const phaseLabel = clock ? phaseLabels[clock.phase] ?? "Market status" : undefined;
-  const phaseUntil = clock?.phase_until
-    ? new Date(clock.phase_until).toLocaleTimeString(undefined, {
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : undefined;
+  // Typed searches go to the Market Search API; the featured list uses the broker asset list.
+  const searchText = useDebouncedValue(toSearchQuery(search), 250);
+  const assetSearch = useSearchAssetsQuery(
+    { q: searchText, limit: ASSET_SEARCH_MAX_LIMIT, assetClass: "us_equity", status: "active" },
+    { skip: !searchText },
+  );
+  const isSearching = Boolean(toSearchQuery(search));
+  const searchResults = searchText ? assetSearch.currentData : undefined;
 
   const matchingAssets = useMemo<BrokerAsset[]>(() => {
-    if (search.trim()) return searchAssets(assets, search, assets.length);
+    if (isSearching) return searchResults ?? [];
     const bySymbol = new Map(assets.map((asset) => [asset.symbol, asset]));
     return FEATURED_SYMBOLS.flatMap((symbol) => bySymbol.get(symbol) ?? []);
-  }, [assets, search]);
+  }, [assets, isSearching, searchResults]);
+  const listLoading = isSearching
+    ? searchText !== toSearchQuery(search) || (assetSearch.isFetching && !searchResults)
+    : isLoadingAssets;
+  const listError = isSearching ? assetSearch.error : assetsError;
   const visibleAssets = matchingAssets.slice(0, visibleCount);
   const visibleSymbols = useMemo(
     () => visibleAssets.map((asset) => asset.symbol),
@@ -101,17 +102,13 @@ export default function Markets() {
             Live prices, movers and news for U.S. equities.
           </p>
         </div>
-        <div className="markets-open">
+        <div className="markets-open" data-phase={marketStatus.phase}>
           <span />
-          {clock
-            ? phaseLabel
-            : clockError
-              ? "Market status unavailable"
-              : "Loading market status"}
-          {clockError ? (
-            <small role="alert">{getApiErrorMessage(clockError)}</small>
+          {marketStatus.label}
+          {marketStatus.error ? (
+            <small role="alert">{getApiErrorMessage(marketStatus.error)}</small>
           ) : (
-            phaseUntil && <small>Next phase at {phaseUntil}</small>
+            marketStatus.detail && <small>{marketStatus.detail}</small>
           )}
         </div>
       </div>
@@ -169,11 +166,13 @@ export default function Markets() {
           <span>Volume</span>
           <span>Exchange</span>
         </div>
-        {isLoadingAssets ? (
-          <p role="status" className="auth-loading">Loading assets...</p>
-        ) : assetsError ? (
+        {listLoading ? (
+          <p role="status" className="auth-loading">
+            {isSearching ? "Searching..." : "Loading assets..."}
+          </p>
+        ) : listError ? (
           <p role="alert" className="auth-loading error-message">
-            {getApiErrorMessage(assetsError)}
+            {getApiErrorMessage(listError)}
           </p>
         ) : visibleAssets.length ? (
           visibleAssets.map((asset) => {
@@ -230,8 +229,11 @@ export default function Markets() {
 
       <section className="market-list market-news" aria-label="Market news">
         <p className="eyebrow">Market pulse</p>
-        <h3>Latest news</h3>
-        <NewsList limit={8} />
+        <h3>
+          Business headlines{" "}
+          <Link to="/news" className="screener-link">All news</Link>
+        </h3>
+        <NewsList topic="business" limit={8} />
       </section>
     </main>
   );

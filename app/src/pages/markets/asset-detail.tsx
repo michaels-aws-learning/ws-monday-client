@@ -37,6 +37,7 @@ import {
   useGetWatchlistsQuery,
 } from "../../redux/api/broker-api";
 import { useBrokerAccount } from "../../redux/api/use-broker-account";
+import { toast } from "../../lib/toast";
 import {
   useGetStockBarsQuery,
   useGetStockSnapshotQuery,
@@ -105,8 +106,6 @@ export default function AssetDetail() {
   const [orderType, setOrderType] = useState<TradeOrderType>("market");
   const [limitPrice, setLimitPrice] = useState("");
   const [orderSheetOpen, setOrderSheetOpen] = useState(false);
-  const [tradeNotice, setTradeNotice] = useState("");
-  const [tradeError, setTradeError] = useState("");
   const [watchlistNotice, setWatchlistNotice] = useState("");
   const [watchlistError, setWatchlistError] = useState("");
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
@@ -200,15 +199,17 @@ export default function AssetDetail() {
     setQuantity("1");
     setOrderType("market");
     setLimitPrice("");
-    setTradeNotice("");
-    setTradeError("");
     setOrderSheetOpen(true);
   };
 
   const handleTradeConfirmation = async (order: TradeOrder) => {
     setTradeSide(null);
+    const sideLabel = order.side === "buy" ? "Buy" : "Sell";
     if (!accountId) {
-      setTradeError("A brokerage account is required before placing an order.");
+      toast.error({
+        title: `${sideLabel} order not placed`,
+        description: "A brokerage account is required before placing an order.",
+      });
       return;
     }
 
@@ -226,11 +227,18 @@ export default function AssetDetail() {
             : {}),
         },
       }).unwrap();
-      setTradeNotice(
-        `Order submitted for ${order.quantity} ${order.symbol}. Order ID: ${result.id}.`,
-      );
+      const shares = `${order.quantity} ${order.quantity === 1 ? "share" : "shares"}`;
+      toast.success({
+        title: `${sideLabel} order submitted`,
+        description: `${shares} of ${order.symbol} · ${
+          order.orderType === "limit" ? `Limit ${formatPrice(order.pricePerShare)}` : "Market"
+        } · Order ID ${result.id}`,
+      });
     } catch (error) {
-      setTradeError(getApiErrorMessage(error));
+      toast.error({
+        title: `${sideLabel} order failed`,
+        description: `${order.quantity} ${order.symbol}: ${getApiErrorMessage(error)}`,
+      });
     }
   };
 
@@ -478,8 +486,6 @@ export default function AssetDetail() {
           No brokerage account is available for this user.
         </p>
       )}
-      {tradeNotice && <p className="trade-status" role="status">{tradeNotice}</p>}
-      {tradeError && <p className="trade-status error-message" role="alert">{tradeError}</p>}
       {watchlistNotice && <p className="trade-status" role="status">{watchlistNotice}</p>}
       {watchlistError && <p className="trade-status error-message" role="alert">{watchlistError}</p>}
       {tradeSide && (

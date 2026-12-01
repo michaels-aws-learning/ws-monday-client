@@ -22,6 +22,7 @@ import {
   useRemoveWatchlistAssetMutation,
 } from "../../redux/api/broker-api";
 import { useBrokerAccount } from "../../redux/api/use-broker-account";
+import { useMarketStatus } from "../../redux/api/use-market-status";
 import { useGetStockSnapshotsQuery } from "../../redux/api/market-data-api";
 import { AssetLogo } from "../../components/markets/asset-logo";
 import {
@@ -49,6 +50,7 @@ export default function Watchlist() {
     isLoading: isLoadingAccount,
     error: accountError,
   } = useBrokerAccount();
+  const marketStatus = useMarketStatus();
   const {
     data: watchlists = [],
     isLoading: isLoadingWatchlists,
@@ -285,8 +287,15 @@ export default function Watchlist() {
         </div>
         <div>
           <span>Market status</span>
-          <strong>{watchedAssets.filter((asset) => asset.tradable).length} tradable</strong>
-          <small>Based on broker asset data</small>
+          <strong>{marketStatus.label}</strong>
+          <small>
+            {[
+              marketStatus.detail,
+              `${watchedAssets.filter((asset) => asset.tradable).length} of ${watchedAssets.length} tradable`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
         </div>
         <div>
           <span>Price movement</span>

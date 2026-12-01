@@ -304,6 +304,9 @@ export interface BrokerAsset {
   fractionable: boolean;
   marginable: boolean;
   shortable: boolean;
+  easy_to_borrow?: boolean;
+  /** e.g. "ptp_no_exception", "ipo", "has_options" */
+  attributes?: string[];
 }
 
 export interface BrokerPosition {
@@ -489,10 +492,24 @@ export interface BrokerWatchlist extends BrokerWatchlistSummary {
   assets: BrokerAsset[];
 }
 
+export type BrokerMarketPhase = "closed" | "pre" | "core" | "lunch" | "post";
+
+/** One entry of GET /v2/clock (Broker API multi-market clock). */
 export interface BrokerMarketClock {
-  phase: string;
-  phase_until: string;
+  market?: {
+    acronym: string;
+    name: string;
+    timezone: string;
+    mic?: string;
+    bic?: string;
+  };
+  timestamp?: string;
   is_market_day: boolean;
+  next_market_open?: string;
+  next_market_close?: string;
+  phase: BrokerMarketPhase | (string & {});
+  /** When the current phase ends. */
+  phase_until: string;
 }
 
 export interface BrokerMarketClockResponse {
@@ -792,7 +809,9 @@ export const brokerApi = createApi({
       providesTags: (_result, _error, symbol) => [{ type: "Asset", id: symbol }],
     }),
     getMarketClock: builder.query<BrokerMarketClockResponse, void>({
-      query: () => "/broker/api/v2/clock",
+      // Ask for the US equities market; the client still picks the NYSE entry
+      // in case the API returns other markets too.
+      query: () => ({ url: "/broker/api/v2/clock", params: { markets: "NYSE" } }),
     }),
     getPositions: builder.query<BrokerPosition[], string>({
       query: (accountId) =>

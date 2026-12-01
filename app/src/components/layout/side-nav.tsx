@@ -1,8 +1,8 @@
-import { ChevronRight, Clock3, Eye, LayoutGrid, LogOut, MoreHorizontal, Settings2, SlidersHorizontal, TrendingUp, UserRound, WalletCards } from "lucide-react";
+import { ChevronRight, Clock3, Eye, LayoutGrid, LogOut, MoreHorizontal, Newspaper, Settings2, SlidersHorizontal, TrendingUp, UserRound, WalletCards } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui/button";
 import { NavLink } from "react-router-dom";
-import { useGetTradingAccountQuery } from "../../redux/api/broker-api";
+import { useGetTradingAccountQuery, useGetWatchlistQuery, useGetWatchlistsQuery } from "../../redux/api/broker-api";
 import { useBrokerAccount } from "../../redux/api/use-broker-account";
 import { AddFundsSheet } from "../funding/add-funds-sheet";
 
@@ -17,6 +17,14 @@ export const SideNav = ({ user, onLogout }: SideNavProps) => {
     const { data: tradingAccount } = useGetTradingAccountQuery(accountId ?? "", { skip: !accountId });
     const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
     const availableToInvest = tradingAccount?.buying_power ?? tradingAccount?.cash;
+    // Same watchlist the Watchlist page shows (the account's first one).
+    const { data: watchlists = [] } = useGetWatchlistsQuery(accountId ?? "", { skip: !accountId });
+    const firstWatchlistId = watchlists[0]?.id;
+    const { data: watchlist } = useGetWatchlistQuery(
+        { accountId: accountId ?? "", watchlistId: firstWatchlistId ?? "" },
+        { skip: !accountId || !firstWatchlistId },
+    );
+    const watchlistCount = watchlist?.assets?.length ?? 0;
 
     return (
         <aside className="sidebar">
@@ -28,13 +36,14 @@ export const SideNav = ({ user, onLogout }: SideNavProps) => {
             <nav className="main-nav">
                 <p className="nav-label">Workspace</p>
                 <NavLink to="/" className={navClass} end><LayoutGrid /> Overview</NavLink>
-                <NavLink to="/watchlist" className={navClass}><Eye /> Watchlist <span className="nav-count">5</span></NavLink>
+                <NavLink to="/watchlist" className={navClass}><Eye /> Watchlist {watchlistCount > 0 && <span className="nav-count" aria-label={`${watchlistCount} assets`}>{watchlistCount}</span>}</NavLink>
                 <NavLink to="/portfolio" className={navClass}><WalletCards /> Portfolio</NavLink>
                 <NavLink to="/activity" className={navClass}><Clock3 /> Activity</NavLink>
                 <NavLink to="/account" className={navClass}><UserRound /> Account</NavLink>
                 <p className="nav-label nav-spaced">Tools</p>
                 <NavLink to="/markets" className={navClass}><TrendingUp /> Markets</NavLink>
-                <a className="nav-item"><SlidersHorizontal /> Screeners</a>
+                <NavLink to="/screener" className={navClass}><SlidersHorizontal /> Screener</NavLink>
+                <NavLink to="/news" className={navClass}><Newspaper /> News</NavLink>
             </nav>
             <div className="sidebar-bottom">
                 <div className="cash-card">

@@ -1,0 +1,117 @@
+.stock-table-wrap {
+  overflow-x: auto;
+}
+.stock-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.stock-table th {
+  padding: 0 14px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.stock-table th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+.stock-table th[aria-sort="ascending"],
+.stock-table th[aria-sort="descending"] {
+  color: var(--ink);
+}
+.stock-table th svg {
+  width: 12px;
+  height: 12px;
+}
+.stock-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.stock-table th.num button {
+  flex-direction: row-reverse;
+}
+.stock-table td {
+  padding: 11px 14px;
+  border-top: 1px solid #edf0e9;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.stock-table tbody tr {
+  cursor: pointer;
+}
+.stock-table tbody tr:hover,
+.stock-table tbody tr:focus-visible {
+  outline: none;
+  background: #f6f8f1;
+}
+.stock-table-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 220px;
+}
+.stock-table-identity > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.stock-table-identity small {
+  overflow: hidden;
+  max-width: 280px;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.stock-table-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.stock-table-flags i {
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: #eef0ea;
+  font-size: 10px;
+  font-style: normal;
+}
+.stock-table-flags i.warn {
+  color: var(--red);
+  background: #f6e3e3;
+}
+.stock-table-pending {
+  color: #b6bcb2;
+}
+.stock-table-empty {
+  padding: 40px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.stock-table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.stock-table-pagination > span:first-child {
+  margin-right: auto;
+}

@@ -110,19 +110,41 @@
   --green: #36815c;
   --red: #b6575a;
 }
+/*
+ * The shell fills the viewport below the market ticker. The sidebar stays put
+ * at full height (so its bottom section is always visible) and only the main
+ * content scrolls.
+ */
 .app-shell {
+  --ticker-height: 34px;
   display: flex;
-  min-height: 100vh;
+  height: calc(100vh - var(--ticker-height));
+  height: calc(100dvh - var(--ticker-height));
+  overflow: hidden;
   color: var(--ink);
   background: var(--paper);
 }
 .sidebar {
   width: 238px;
+  flex: none;
   display: flex;
   flex-direction: column;
+  height: 100%;
+  min-height: 0;
   padding: 29px 18px 20px;
   border-right: 1px solid var(--line);
   background: #f8f9f4;
+}
+.sidebar .brand-mark,
+.sidebar-bottom {
+  flex: none;
+}
+/* If the screen is too short for every link, only the links scroll. */
+.sidebar .main-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .brand-mark {
   display: flex;
@@ -201,6 +223,7 @@
 }
 .sidebar-bottom {
   margin-top: auto;
+  padding-top: 12px;
 }
 .cash-card {
   padding: 15px 14px 13px;
@@ -298,6 +321,67 @@ a.profile {
 .main-content {
   min-width: 0;
   flex: 1;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Tighten the sidebar on shorter screens so everything fits without scrolling. */
+@media (max-height: 860px) {
+  .sidebar {
+    padding-top: 20px;
+    padding-bottom: 14px;
+  }
+  .main-nav {
+    margin-top: 30px;
+  }
+  .nav-label {
+    padding-bottom: 8px;
+  }
+  .nav-spaced {
+    margin-top: 18px;
+  }
+  .nav-item {
+    min-height: 37px;
+  }
+  .cash-card {
+    padding: 11px 12px 10px;
+    margin-bottom: 10px;
+  }
+  .cash-card strong {
+    padding: 3px 0 6px;
+    font-size: 16px;
+  }
+  .profile {
+    padding-top: 13px;
+    margin-top: 10px;
+  }
+}
+@media (max-height: 720px) {
+  .main-nav {
+    margin-top: 18px;
+  }
+  .nav-label {
+    padding-bottom: 4px;
+  }
+  .nav-spaced {
+    margin-top: 10px;
+  }
+  .nav-item {
+    min-height: 32px;
+  }
+  .cash-card {
+    padding: 8px 12px;
+  }
+  .cash-card span {
+    display: none;
+  }
+  .cash-card strong {
+    padding-top: 0;
+  }
+  .logout-button {
+    margin-top: 0;
+  }
 }
 .topbar {
   display: flex;
@@ -382,6 +466,44 @@ a.profile {
   height: 6px;
   border-radius: 50%;
   background: #65b36e;
+}
+/* Status pills (top bar + Markets page) follow the live market phase. */
+.market-status[data-phase="core"] span,
+.markets-open[data-phase="core"] span {
+  background: #65b36e;
+  box-shadow: 0 0 0 3px rgba(101, 179, 110, 0.18);
+}
+.market-status[data-phase="pre"],
+.market-status[data-phase="post"],
+.market-status[data-phase="lunch"],
+.markets-open[data-phase="pre"],
+.markets-open[data-phase="post"],
+.markets-open[data-phase="lunch"] {
+  border-color: #eadfb8;
+  background: #faf5e6;
+  color: #7a6420;
+}
+.market-status[data-phase="pre"] span,
+.market-status[data-phase="post"] span,
+.market-status[data-phase="lunch"] span,
+.markets-open[data-phase="pre"] span,
+.markets-open[data-phase="post"] span,
+.markets-open[data-phase="lunch"] span {
+  background: #d4a637;
+}
+.market-status[data-phase="closed"],
+.markets-open[data-phase="closed"] {
+  border-color: var(--line);
+  background: #f1f2ee;
+  color: var(--muted);
+}
+.market-status[data-phase="closed"] span,
+.markets-open[data-phase="closed"] span {
+  background: #a7aea3;
+}
+.market-status:not([data-phase]) span,
+.markets-open:not([data-phase]) span {
+  background: #c9cec4;
 }
 .mobile-brand,
 .mobile-menu {
@@ -1078,6 +1200,16 @@ a.profile {
 @media (max-width: 760px) {
   .sidebar {
     display: none;
+  }
+  /* No sidebar on phones: let the whole page scroll normally. */
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+  .main-content {
+    height: auto;
+    overflow: visible;
   }
   .topbar {
     height: 66px;

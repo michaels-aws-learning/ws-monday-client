@@ -1,9 +1,13 @@
 import { Search } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { useGetAssetsQuery, type BrokerAsset } from "../../redux/api/broker-api";
-import { searchAssets } from "../../pages/markets/market-data";
+import type { BrokerAsset } from "../../redux/api/broker-api";
+import { toSearchQuery, useSearchAssetsQuery } from "../../redux/api/market-search-api";
+import { useDebouncedValue } from "../../hooks/use-debounced-value";
 import { cn } from "../../lib/utils";
+
+const SUGGESTION_LIMIT = 8;
+const TYPE_DEBOUNCE_MS = 200;
 import "./market-widgets.css";
 
 type SymbolSearchProps = {
@@ -29,8 +33,18 @@ export const SymbolSearch = ({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const { data: assets = [], isLoading, isError } = useGetAssetsQuery();
-  const results = useMemo(() => searchAssets(assets, query), [assets, query]);
+  const searchText = useDebouncedValue(toSearchQuery(query), TYPE_DEBOUNCE_MS);
+  const isTyping = searchText !== toSearchQuery(query);
+  const {
+    currentData,
+    isFetching,
+    isError,
+  } = useSearchAssetsQuery(
+    { q: searchText, limit: SUGGESTION_LIMIT, assetClass: "us_equity", status: "active" },
+    { skip: !searchText },
+  );
+  const results = currentData ?? [];
+  const isLoading = isTyping || (isFetching && !currentData);
 
   useEffect(() => {
     if (!enableShortcut) return;
@@ -53,16 +67,33 @@ export const SymbolSearch = ({
     else navigate(`/markets/${asset.symbol}`);
   };
 
+  // In navigation mode the list ends with a "See all results" option.
+  const showSeeAll = !onSelect && query.trim().length > 0;
+  const seeAllIndex = results.length;
+  const lastIndex = showSeeAll ? seeAllIndex : results.length - 1;
+
+  const openResultsPage = () => {
+    const q = query.trim();
+    setQuery("");
+    setOpen(false);
+    inputRef.current?.blur();
+    navigate(`/search?q=${encodeURIComponent(q)}`);
+  };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setOpen(true);
-      setActiveIndex((index) => Math.min(index + 1, results.length - 1));
+      setActiveIndex((index) => Math.min(index + 1, lastIndex));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActiveIndex((index) => Math.max(index - 1, 0));
     } else if (event.key === "Enter") {
       event.preventDefault();
+      if (showSeeAll && (activeIndex === seeAllIndex || results.length === 0)) {
+        openResultsPage();
+        return;
+      }
       const asset = results[activeIndex] ?? results[0];
       if (asset) select(asset);
     } else if (event.key === "Escape") {
@@ -99,7 +130,7 @@ export const SymbolSearch = ({
       {showList && (
         <ul className="symbol-search-results" id={listId} role="listbox">
           {isLoading ? (
-            <li className="symbol-search-empty">Loading assets...</li>
+            <li className="symbol-search-empty">Searching...</li>
           ) : isError ? (
             <li className="symbol-search-empty">Asset search is unavailable.</li>
           ) : results.length === 0 ? (
@@ -123,6 +154,21 @@ export const SymbolSearch = ({
                 <small>{asset.exchange}</small>
               </li>
             ))
+          )}
+          {showSeeAll && !isLoading && !isError && (
+            <li
+              role="option"
+              aria-selected={activeIndex === seeAllIndex}
+              className={`symbol-search-see-all${activeIndex === seeAllIndex ? " active" : ""}`}
+              onMouseDown={(event) => {
+                event.preventDefault();
+                openResultsPage();
+              }}
+              onMouseEnter={() => setActiveIndex(seeAllIndex)}
+            >
+              <Search aria-hidden="true" />
+              <span>See all results for “{query.trim()}”</span>
+            </li>
           )}
         </ul>
       )}
