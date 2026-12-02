@@ -3,6 +3,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Segmented } from "../../components/account/account-ui";
 import { AssetLogo } from "../../components/markets/asset-logo";
+import { LiveTv } from "../../components/markets/live-tv";
+import { BLOOMBERG_TV } from "../../lib/live-tv";
 import { NewsItem } from "../../components/markets/news-list";
 import {
   getApiErrorMessage,
@@ -41,6 +43,8 @@ const FOCUSED_LIMIT = 25;
 /** Cap on tickers pulled from positions + watchlist. */
 const MAX_TRACKED = 30;
 const REFRESH_MS = 5 * 60_000;
+/** Remembers whether the live TV player was left in theater (full-width) mode. */
+const THEATER_KEY = "news.liveTv.theater";
 const SUGGESTED = ["SPY", "AAPL", "NVDA", "MSFT", "TSLA", "AMZN"];
 const TICKER_PATTERN = /^[A-Z][A-Z0-9.]{0,9}(\/[A-Z]{2,5})?$/;
 
@@ -144,6 +148,12 @@ export default function News() {
   const stockArticles = useMemo(() => mergeSymbolNews(stockNewsQuery.data), [stockNewsQuery.data]);
   const failedSymbols = (stockNewsQuery.data ?? []).filter((entry) => entry.error).map((entry) => entry.symbol);
 
+  const [theater, setTheater] = useState(() => localStorage.getItem(THEATER_KEY) === "1");
+  const changeTheater = (value: boolean) => {
+    setTheater(value);
+    localStorage.setItem(THEATER_KEY, value ? "1" : "0");
+  };
+
   const [tickerInput, setTickerInput] = useState("");
   const [tickerError, setTickerError] = useState("");
   const submitTicker = (event: FormEvent) => {
@@ -211,7 +221,7 @@ export default function News() {
         </button>
       </div>
 
-      <div className="news-layout">
+      <div className={theater ? "news-layout theater" : "news-layout"}>
         <section aria-label={`${feed === "top" ? "Top stories" : topicLabels[feed]} headlines`}>
           {headlinesQuery.isLoading ? (
             <div className="news-skeleton" role="status" aria-label="Loading headlines">
@@ -250,105 +260,109 @@ export default function News() {
           )}
         </section>
 
-        <aside className="panel news-stocks" aria-label="News for your stocks">
-          <div className="news-stocks-heading">
-            <div>
-              <p className="eyebrow">Your stocks</p>
-              <h2>{focus ? <Link to={`/markets/${encodeURIComponent(focus)}`}>{focus}</Link> : "Holdings & watchlist"}</h2>
+        <div className="news-side">
+          <LiveTv channel={BLOOMBERG_TV} theater={theater} onTheaterChange={changeTheater} />
+
+          <aside className="panel news-stocks" aria-label="News for your stocks">
+            <div className="news-stocks-heading">
+              <div>
+                <p className="eyebrow">Your stocks</p>
+                <h2>{focus ? <Link to={`/markets/${encodeURIComponent(focus)}`}>{focus}</Link> : "Holdings & watchlist"}</h2>
+              </div>
+              {focus && <AssetLogo symbol={focus} />}
             </div>
-            {focus && <AssetLogo symbol={focus} />}
-          </div>
 
-          <form className="news-ticker-form" onSubmit={submitTicker}>
-            <input
-              value={tickerInput}
-              onChange={(event) => {
-                setTickerInput(event.target.value.toUpperCase());
-                setTickerError("");
-              }}
-              placeholder="Any ticker, e.g. AMD"
-              aria-label="Show news for a ticker"
-              aria-invalid={Boolean(tickerError)}
-              maxLength={16}
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <button type="submit" aria-label="Show news for this ticker">
-              <Plus aria-hidden="true" />
-            </button>
-          </form>
-          {tickerError && <p className="news-ticker-error" role="alert">{tickerError}</p>}
+            <form className="news-ticker-form" onSubmit={submitTicker}>
+              <input
+                value={tickerInput}
+                onChange={(event) => {
+                  setTickerInput(event.target.value.toUpperCase());
+                  setTickerError("");
+                }}
+                placeholder="Any ticker, e.g. AMD"
+                aria-label="Show news for a ticker"
+                aria-invalid={Boolean(tickerError)}
+                maxLength={16}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <button type="submit" aria-label="Show news for this ticker">
+                <Plus aria-hidden="true" />
+              </button>
+            </form>
+            {tickerError && <p className="news-ticker-error" role="alert">{tickerError}</p>}
 
-          {chips.length > 0 && (
-            <div className="news-chips" role="group" aria-label="Filter by ticker">
-              {tracked.length > 0 && (
-                <button type="button" className={!focus ? "active" : ""} onClick={() => setParam("t", "")}>
-                  All
-                </button>
-              )}
-              {chips.map((symbol) => (
-                <button
-                  key={symbol}
-                  type="button"
-                  className={focus === symbol ? "active" : ""}
-                  aria-pressed={focus === symbol}
-                  onClick={() => setParam("t", focus === symbol ? "" : symbol)}
-                >
-                  {symbol}
-                  {focus === symbol && !tracked.includes(symbol) && <X aria-label="Remove" />}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <Segmented
-            label="Published within"
-            options={newsWindows}
-            value={when}
-            onChange={(value) => setParam("when", value)}
-          />
-
-          {stockSymbols.length === 0 ? (
-            <div className="news-stocks-empty">
-              <Newspaper aria-hidden="true" />
-              <p>
-                {accountId
-                  ? "Buy a stock or add one to your watchlist to follow its news here, or look up any ticker:"
-                  : "Look up news for any ticker:"}
-              </p>
-              <div className="news-chips">
-                {SUGGESTED.map((symbol) => (
-                  <button key={symbol} type="button" onClick={() => setParam("t", symbol)}>
+            {chips.length > 0 && (
+              <div className="news-chips" role="group" aria-label="Filter by ticker">
+                {tracked.length > 0 && (
+                  <button type="button" className={!focus ? "active" : ""} onClick={() => setParam("t", "")}>
+                    All
+                  </button>
+                )}
+                {chips.map((symbol) => (
+                  <button
+                    key={symbol}
+                    type="button"
+                    className={focus === symbol ? "active" : ""}
+                    aria-pressed={focus === symbol}
+                    onClick={() => setParam("t", focus === symbol ? "" : symbol)}
+                  >
                     {symbol}
+                    {focus === symbol && !tracked.includes(symbol) && <X aria-label="Remove" />}
                   </button>
                 ))}
               </div>
-            </div>
-          ) : stockNewsQuery.isLoading ? (
-            <p className="market-list-status" role="status">Loading news...</p>
-          ) : stockNewsQuery.error ? (
-            <p className="market-list-status error-message" role="alert">
-              Couldn't load news: {getApiErrorMessage(stockNewsQuery.error)}
-            </p>
-          ) : (
-            <>
-              {failedSymbols.length > 0 && (
-                <p className="news-partial">News is unavailable right now for {failedSymbols.join(", ")}.</p>
-              )}
-              {stockArticles.length === 0 ? (
-                <p className="market-list-status">
-                  No news{when ? " in this time window" : ""} for {focus || "your stocks"}.
+            )}
+
+            <Segmented
+              label="Published within"
+              options={newsWindows}
+              value={when}
+              onChange={(value) => setParam("when", value)}
+            />
+
+            {stockSymbols.length === 0 ? (
+              <div className="news-stocks-empty">
+                <Newspaper aria-hidden="true" />
+                <p>
+                  {accountId
+                    ? "Buy a stock or add one to your watchlist to follow its news here, or look up any ticker:"
+                    : "Look up news for any ticker:"}
                 </p>
-              ) : (
-                <ul className="news-list">
-                  {stockArticles.map((article) => (
-                    <NewsItem key={article.id ?? article.url} article={article} />
+                <div className="news-chips">
+                  {SUGGESTED.map((symbol) => (
+                    <button key={symbol} type="button" onClick={() => setParam("t", symbol)}>
+                      {symbol}
+                    </button>
                   ))}
-                </ul>
-              )}
-            </>
-          )}
-        </aside>
+                </div>
+              </div>
+            ) : stockNewsQuery.isLoading ? (
+              <p className="market-list-status" role="status">Loading news...</p>
+            ) : stockNewsQuery.error ? (
+              <p className="market-list-status error-message" role="alert">
+                Couldn't load news: {getApiErrorMessage(stockNewsQuery.error)}
+              </p>
+            ) : (
+              <>
+                {failedSymbols.length > 0 && (
+                  <p className="news-partial">News is unavailable right now for {failedSymbols.join(", ")}.</p>
+                )}
+                {stockArticles.length === 0 ? (
+                  <p className="market-list-status">
+                    No news{when ? " in this time window" : ""} for {focus || "your stocks"}.
+                  </p>
+                ) : (
+                  <ul className="news-list">
+                    {stockArticles.map((article) => (
+                      <NewsItem key={article.id ?? article.url} article={article} />
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </aside>
+        </div>
       </div>
 
       <p className="news-attribution">
