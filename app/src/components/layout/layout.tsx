@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
+import { LiveTvProvider } from "../markets/live-tv-provider";
 import { SideNav } from "./side-nav";
 import { TopNav } from "./top-nav";
 
@@ -15,12 +16,15 @@ export const Layout = ({ children, user, onLogout }: LayoutProps) => {
   }, [pathname]);
 
   return (
-    <div className="app-shell">
-      <SideNav user={user} onLogout={onLogout} />
-      <main className="main-content" ref={contentRef}>
-        <TopNav />
-        {children}
-      </main>
-    </div>
+    // Live TV sits above the routes so a popped-out stream keeps playing across pages.
+    <LiveTvProvider>
+      <div className="app-shell">
+        <SideNav user={user} onLogout={onLogout} />
+        <main className="main-content" ref={contentRef}>
+          <TopNav />
+          {children}
+        </main>
+      </div>
+    </LiveTvProvider>
   );
 };

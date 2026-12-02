@@ -204,6 +204,13 @@ a.news-card:hover h3 {
   }
 }
 
+/* Sidebar: live TV above "Your stocks" */
+.news-side {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
 /* Your stocks */
 .news-stocks {
   display: grid;
@@ -338,6 +345,34 @@ a.news-card:hover h3 {
   margin: 20px 0 0;
   color: var(--muted);
   font-size: 11px;
+}
+
+/*
+ * Theater mode: the sidebar wrapper dissolves (display: contents) so the player can span the
+ * full width above the headlines. The player stays at the same place in the DOM, so the
+ * stream keeps playing when the mode is toggled.
+ */
+@media (min-width: 1081px) {
+  .news-layout.theater .news-side {
+    display: contents;
+  }
+  .news-layout.theater .live-tv {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .news-layout.theater > section {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .news-layout.theater .news-stocks {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .news-layout.theater .live-tv-screen {
+    /* Fill the width, but keep the whole 16:9 picture on screen. */
+    justify-self: center;
+    width: min(100%, calc((100vh - 200px) * 16 / 9));
+  }
 }
 
 @media (max-width: 1080px) {

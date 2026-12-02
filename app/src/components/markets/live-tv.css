@@ -1,0 +1,259 @@
+.live-tv {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.live-tv-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.live-tv-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 19px;
+  letter-spacing: -0.04em;
+}
+.live-tv-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.live-tv-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--panel);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.live-tv-action:hover,
+.live-tv-action[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.live-tv-action svg {
+  width: 13px;
+}
+/* Below this width the player already spans the page, so theater mode adds nothing. */
+@media (max-width: 1080px) {
+  .live-tv-theater {
+    display: none;
+  }
+}
+.live-tv-heading a {
+  display: inline-flex;
+  color: var(--muted);
+}
+.live-tv-heading a:hover {
+  color: var(--ink);
+}
+.live-tv-heading a svg {
+  width: 18px;
+}
+.live-tv-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--red);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.live-tv-badge::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+  animation: live-tv-pulse 1.6s ease-in-out infinite;
+}
+@keyframes live-tv-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.live-tv-screen {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #111;
+}
+.live-tv-slot,
+.live-tv-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #111;
+}
+.live-tv-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  border: 0;
+  color: #fff;
+  background: linear-gradient(160deg, #1d2419, #0c0f0a);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.live-tv-overlay.passive {
+  flex-direction: row;
+  flex-wrap: wrap;
+  cursor: default;
+  background: rgb(12 15 10 / 0.8);
+}
+.live-tv-overlay p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.live-tv-overlay > svg {
+  width: 16px;
+}
+.live-tv-play {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--lime);
+  transition: transform 0.15s ease;
+}
+.live-tv-overlay:hover .live-tv-play,
+.live-tv-overlay:focus-visible .live-tv-play {
+  transform: scale(1.08);
+}
+.live-tv-play svg {
+  width: 20px;
+  margin-left: 2px;
+  fill: currentColor;
+}
+.live-tv-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 999px;
+  color: #fff;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+.live-tv-retry:hover {
+  border-color: #fff;
+}
+.live-tv-retry svg {
+  width: 13px;
+}
+
+/* Floating mini player: stays on screen across pages, draggable by its bar. */
+.mini-player {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 900; /* above page content, below toasts (1000) */
+  width: min(360px, calc(100vw - 40px)); /* fallback; the component sets the width inline */
+  overflow: hidden;
+  border: 1px solid #2b3326;
+  border-radius: 10px;
+  background: #111;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.28);
+}
+.mini-player .live-tv-screen {
+  border-radius: 0;
+}
+.mini-player-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 22px; /* room for the resize handle */
+  color: #fff;
+  background: #1d2419;
+  cursor: grab;
+  font-size: 12px;
+  user-select: none;
+  touch-action: none;
+}
+.mini-player-bar:active {
+  cursor: grabbing;
+}
+.mini-player-grip {
+  flex: none;
+  width: 14px;
+  color: rgb(255 255 255 / 0.5);
+}
+.mini-player-bar strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mini-player-feed {
+  color: rgb(255 255 255 / 0.6);
+}
+.mini-player-actions {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.mini-player-actions button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  color: rgb(255 255 255 / 0.75);
+  background: transparent;
+  cursor: pointer;
+}
+.mini-player-actions button:hover,
+.mini-player-actions button:focus-visible {
+  color: #fff;
+  background: rgb(255 255 255 / 0.12);
+}
+.mini-player-actions svg {
+  width: 15px;
+}
+/* Top-left corner handle: the player is anchored bottom-right, so this corner grows it. */
+.mini-player-resize {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  border-bottom-right-radius: 6px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 0.55) 0 2px, transparent 2px) 3px 3px / 10px 10px no-repeat,
+    linear-gradient(135deg, transparent 0 5px, rgb(255 255 255 / 0.35) 5px 7px, transparent 7px) 3px 3px / 10px 10px no-repeat;
+}
+.mini-player-resize:hover,
+.mini-player-resize:focus-visible {
+  outline: none;
+  background-color: rgb(255 255 255 / 0.16);
+}
