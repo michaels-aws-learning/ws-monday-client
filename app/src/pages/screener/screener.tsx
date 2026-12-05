@@ -1,4 +1,4 @@
-import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { History, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams, type SetURLSearchParams } from "react-router-dom";
 import { StockTable } from "../../components/markets/stock-table";
@@ -26,6 +26,7 @@ import {
   type ScreenerFilters,
 } from "./screener-model";
 import { buildRows, sortRows, type SortKey, type StockRow } from "./stock-rows";
+import { SCREENER_RECENT_SEARCHES, useRecentSearches } from "../../lib/recent-searches";
 import "./screener.css";
 
 const PAGE_SIZE = 50;
@@ -215,9 +216,19 @@ export default function Screener() {
     setQueryInput("");
     applyQuery(setSearchParams, "");
   };
+  // A search is remembered once the user commits to it (Enter or leaving the box),
+  // not for every pause while typing.
+  const recent = useRecentSearches(SCREENER_RECENT_SEARCHES);
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
-    applyQuery(setSearchParams, queryInput.trim());
+    const query = queryInput.trim();
+    applyQuery(setSearchParams, query);
+    if (query) recent.add({ query });
+  };
+  const runRecentSearch = (query: string) => {
+    setQueryInput(query);
+    applyQuery(setSearchParams, query);
+    recent.add({ query });
   };
   const filterCount = activeFilterCount(filters);
   const isLoadingUniverse =
@@ -242,6 +253,10 @@ export default function Screener() {
         <input
           value={queryInput}
           onChange={(event) => setQueryInput(event.target.value)}
+          onBlur={() => {
+            const query = queryInput.trim();
+            if (query) recent.add({ query });
+          }}
           onKeyDown={(event) => {
             if (event.key === "Escape" && queryInput) {
               event.preventDefault();
@@ -263,6 +278,32 @@ export default function Screener() {
           </button>
         )}
       </form>
+
+      {!queryInput.trim() && recent.items.length > 0 && (
+        <div className="screener-recent" aria-label="Recent searches">
+          <span className="screener-recent-label">
+            <History aria-hidden="true" /> Recent
+          </span>
+          {recent.items.map((item) => (
+            <span key={item.query} className="screener-recent-chip">
+              <button type="button" onClick={() => runRecentSearch(item.query)}>
+                {item.query}
+              </button>
+              <button
+                type="button"
+                className="screener-recent-remove"
+                aria-label={`Remove “${item.query}” from recent searches`}
+                onClick={() => recent.remove(item)}
+              >
+                <X />
+              </button>
+            </span>
+          ))}
+          <button type="button" className="screener-link" onClick={recent.clear}>
+            Clear
+          </button>
+        </div>
+      )}
 
       <div className="screener-universes" role="tablist" aria-label="Stock universe">
         {universes.map((option) => (

@@ -15,6 +15,7 @@ import {
 } from "../../redux/api/market-search-api";
 import { formatCompact, formatPercent, formatPrice, formatSignedPrice } from "../markets/market-data";
 import { buildRows, sortRows, type SortDirection, type SortKey } from "../screener/stock-rows";
+import { addRecentSearch, GLOBAL_RECENT_SEARCHES } from "../../lib/recent-searches";
 import "../screener/screener.css";
 import "../../components/markets/market-widgets.css";
 import "./search-results.css";
@@ -93,6 +94,7 @@ export default function SearchResults() {
     event.preventDefault();
     const next = input.trim();
     if (!next) return;
+    addRecentSearch(GLOBAL_RECENT_SEARCHES, { query: next });
     setSearchParams({ q: next });
   };
 
@@ -142,7 +144,14 @@ export default function SearchResults() {
           <p>Search across every active U.S. stock and ETF. Try a ticker or company name:</p>
           <div className="screener-presets">
             {SUGGESTIONS.map((symbol) => (
-              <button key={symbol} type="button" onClick={() => setSearchParams({ q: symbol })}>
+              <button
+                key={symbol}
+                type="button"
+                onClick={() => {
+                  addRecentSearch(GLOBAL_RECENT_SEARCHES, { query: symbol });
+                  setSearchParams({ q: symbol });
+                }}
+              >
                 {symbol}
               </button>
             ))}

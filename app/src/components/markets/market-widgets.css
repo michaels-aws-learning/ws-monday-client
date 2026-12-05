@@ -103,6 +103,70 @@
   font-weight: 600;
 }
 
+/* Recent searches (shown when the search box is focused and empty) */
+.symbol-search-results li.symbol-search-recent-heading {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 9px 4px;
+  color: #9ba298;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: default;
+}
+.symbol-search-results li.symbol-search-recent-heading span {
+  color: inherit;
+  font-size: inherit;
+}
+.symbol-search-recent-heading button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.symbol-search-recent-heading button:hover {
+  color: var(--ink);
+}
+.symbol-search-results li.symbol-search-recent.is-query {
+  grid-template-columns: 14px 1fr auto;
+}
+.symbol-search-recent.is-query > svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.symbol-search-results li span.symbol-search-recent-query {
+  color: var(--ink);
+  font-size: 12px;
+}
+.symbol-search-recent-remove {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #9ba298;
+  cursor: pointer;
+  opacity: 0;
+}
+.symbol-search-recent.active .symbol-search-recent-remove,
+.symbol-search-recent-remove:focus-visible {
+  opacity: 1;
+}
+.symbol-search-recent-remove:hover {
+  color: var(--ink);
+}
+.symbol-search-recent-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
 /* Logo image inside the existing .asset-logo tile */
 .asset-logo.has-image {
   overflow: hidden;

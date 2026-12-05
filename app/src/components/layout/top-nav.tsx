@@ -1,6 +1,7 @@
 import { Bell, Menu } from "lucide-react";
 import { Button } from "../ui/button";
 import { SymbolSearch } from "../markets/symbol-search";
+import { GLOBAL_RECENT_SEARCHES } from "../../lib/recent-searches";
 import { useMarketStatus } from "../../redux/api/use-market-status";
 
 export const TopNav = () => {
@@ -11,7 +12,7 @@ export const TopNav = () => {
             <div className="mobile-brand">
                 <div className="brand-mark"><span>WSM</span><strong>Wall Street Monday</strong></div>
             </div>
-            <SymbolSearch className="search-bar" enableShortcut showShortcutHint />
+            <SymbolSearch className="search-bar" enableShortcut showShortcutHint recentKey={GLOBAL_RECENT_SEARCHES} />
             <div className="top-actions">
                 <Button className="icon-button" aria-label="Notifications"><Bell /><i /></Button>
                 <Button

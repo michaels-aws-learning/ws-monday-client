@@ -55,6 +55,55 @@
 .screener-search-clear svg {
   width: 15px;
 }
+.screener-recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -6px 0 16px;
+  font-size: 12px;
+}
+.screener-recent-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 2px;
+  color: var(--muted);
+}
+.screener-recent-label svg {
+  width: 13px;
+}
+.screener-recent-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+}
+.screener-recent-chip:hover {
+  border-color: var(--ink);
+}
+.screener-recent-chip button {
+  padding: 4px 4px 4px 11px;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+.screener-recent-chip .screener-recent-remove {
+  display: grid;
+  place-items: center;
+  padding: 4px 8px 4px 2px;
+  color: #9ba298;
+}
+.screener-recent-chip .screener-recent-remove:hover {
+  color: var(--ink);
+}
+.screener-recent-remove svg {
+  width: 12px;
+  height: 12px;
+}
 .screener-universes {
   display: flex;
   flex-wrap: wrap;
