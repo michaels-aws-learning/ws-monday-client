@@ -1,0 +1,410 @@
+/* Investment plan: questionnaire and saved-plan overview. Field styles come from onboarding.css. */
+
+.plan-page .page-heading {
+  align-items: flex-end;
+  gap: 18px;
+}
+.plan-page .subheading {
+  max-width: 620px;
+  line-height: 1.5;
+}
+.plan-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---- Questionnaire layout ---- */
+.plan-wizard {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  align-items: start;
+  gap: 28px;
+}
+.plan-wizard.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.plan-progress {
+  position: sticky;
+  top: 0;
+}
+.plan-progress ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.plan-progress li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.plan-progress li > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  font-size: 11px;
+}
+.plan-progress li > span svg {
+  width: 12px;
+}
+.plan-progress li.active {
+  color: var(--ink);
+  font-weight: 600;
+}
+.plan-progress li.active > span {
+  border-color: var(--ink);
+  color: #fff;
+  background: var(--ink);
+}
+.plan-progress li.done > span {
+  border-color: var(--green);
+  color: #fff;
+  background: var(--green);
+}
+.plan-progress-link {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+.plan-progress-link:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.plan-form.onboarding-form {
+  max-width: 760px;
+  margin: 0;
+  padding: 30px 34px 32px;
+}
+.plan-form.onboarding-form > header h2 {
+  font-size: 28px;
+}
+
+.plan-subheading {
+  margin: 34px 0 -8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.plan-form header + .plan-subheading {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.plan-subheading h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.plan-subheading p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.plan-note {
+  margin-top: 16px;
+}
+.plan-inline-hint {
+  display: block;
+  margin-top: 8px;
+}
+
+/* Where a prefilled answer came from */
+.plan-source {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+  color: #567a3d;
+}
+.plan-source svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 1px;
+}
+
+/* ---- Target mix ---- */
+.plan-mix {
+  display: flex;
+  overflow: hidden;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.plan-mix span {
+  flex-basis: 0;
+  transition: flex-grow 0.2s ease;
+}
+.plan-mix-equity,
+.plan-compare-row.equity .actual {
+  background: #6f9053;
+}
+.plan-mix-bonds,
+.plan-compare-row.bonds .actual {
+  background: #b8cf6a;
+}
+.plan-mix-cash,
+.plan-compare-row.cash .actual {
+  background: #c9cec4;
+}
+.plan-mix-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 16px;
+}
+
+/* ---- Autonomy levels ---- */
+.plan-autonomy-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.plan-autonomy-options label {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.plan-autonomy-options label.selected {
+  border-color: var(--ink);
+  background: #f3f8dc;
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.plan-autonomy-options label:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.plan-autonomy-options input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.plan-autonomy-level {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.plan-autonomy-options strong {
+  font-size: 15px;
+}
+.plan-autonomy-summary {
+  font-size: 13px;
+  font-weight: 560;
+}
+.plan-autonomy-detail {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.plan-autonomy[aria-invalid="true"] .plan-autonomy-options label:not(.selected) {
+  border-color: var(--red);
+}
+
+/* ---- Overview ---- */
+.plan-figure-value.plan-figure-value {
+  font-size: 19px;
+}
+.plan-edit-icon {
+  display: inline;
+  width: 11px;
+  height: 11px;
+  vertical-align: -1px;
+}
+.plan-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.plan-checks-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.2fr);
+  gap: 28px;
+  margin-top: 6px;
+}
+.plan-checks {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-check {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.plan-check:last-child {
+  border-bottom: 0;
+}
+.plan-check > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+.plan-check.ok > svg {
+  color: var(--green);
+}
+.plan-check.warn > svg {
+  color: #b7832f;
+}
+.plan-check.breach > svg {
+  color: var(--red);
+}
+.plan-check.info > svg {
+  color: var(--muted);
+}
+.plan-check strong {
+  font-size: 13px;
+}
+.plan-check p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.plan-check ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.plan-checks-note {
+  margin-top: 14px;
+}
+
+.plan-compare {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.plan-compare-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) 96px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.plan-compare-row b {
+  font-weight: 600;
+  text-align: right;
+}
+.plan-compare-row small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.plan-compare-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.plan-compare-track .actual {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 999px;
+}
+.plan-compare-track .target {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.plan-compare .account-muted {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ---- Portfolio page entry point ---- */
+.plan-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 13px;
+  padding: 16px 20px;
+  border: 1px solid #dfe9b8;
+  border-radius: 10px;
+  background: #f3f8dc;
+}
+.plan-banner > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.plan-banner > div > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: #567a3d;
+}
+.plan-banner strong {
+  display: block;
+  font-size: 14px;
+}
+.plan-banner span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.plan-banner a {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+@media (max-width: 960px) {
+  .plan-wizard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-progress {
+    position: static;
+  }
+  .plan-progress ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  .plan-autonomy-options,
+  .plan-checks-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plan-form.onboarding-form {
+    padding: 22px 18px;
+  }
+}
+@media (max-width: 600px) {
+  .plan-mix-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

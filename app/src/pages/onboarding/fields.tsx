@@ -1,20 +1,30 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
-import type { FieldName, OnboardingForm, StepProps } from "./onboarding-model";
 import type { Option } from "./reference-data";
 
-type FieldsOfType<T> = {
-  [K in FieldName]: OnboardingForm[K] extends T ? K : never;
-}[FieldName];
+/**
+ * Form controls shared by onboarding and the investment plan questionnaire.
+ * Each control is generic over the form's shape: pass `form`, `errors` and
+ * `update` (usually by spreading a step's props) and the `name` is checked
+ * against the form's fields of the right type.
+ */
+export type FormProps<F> = {
+  form: F;
+  errors: Partial<Record<keyof F, string>>;
+  update: <K extends keyof F>(name: K, value: F[K]) => void;
+};
 
-export type StringField = FieldsOfType<string>;
-export type BooleanField = FieldsOfType<boolean>;
+type KeysOfType<F, T> = { [K in keyof F]-?: F[K] extends T ? K : never }[keyof F] & string;
 
-const fieldId = (name: string) => `onboarding-${name}`;
+export type StringField<F> = KeysOfType<F, string>;
+export type BooleanField<F> = KeysOfType<F, boolean>;
+export type StringListField<F> = KeysOfType<F, string[]>;
+
+const fieldId = (name: string) => `field-${name}`;
 
 type FieldShellProps = {
-  name: FieldName;
+  name: string;
   label: string;
-  hint?: string;
+  hint?: ReactNode;
   error?: string;
   className?: string;
   children: ReactNode;
@@ -34,16 +44,16 @@ const FieldShell = ({ name, label, hint, error, className, children }: FieldShel
   </div>
 );
 
-type TextFieldProps = StepProps &
+type TextFieldProps<F> = FormProps<F> &
   Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "value" | "onChange" | "form"> & {
-    name: StringField;
+    name: StringField<F>;
     label: string;
-    hint?: string;
+    hint?: ReactNode;
     className?: string;
     format?: (value: string) => string;
   };
 
-export const TextField = ({
+export const TextField = <F,>({
   form,
   errors,
   update,
@@ -53,14 +63,14 @@ export const TextField = ({
   className,
   format,
   ...inputProps
-}: TextFieldProps) => (
+}: TextFieldProps<F>) => (
   <FieldShell name={name} label={label} hint={hint} error={errors[name]} className={className}>
     <input
       id={fieldId(name)}
       name={name}
-      value={form[name]}
+      value={String(form[name])}
       onChange={(event) =>
-        update(name, (format ? format(event.target.value) : event.target.value) as never)
+        update(name, (format ? format(event.target.value) : event.target.value) as F[typeof name])
       }
       aria-invalid={Boolean(errors[name])}
       aria-describedby={errors[name] ? `${fieldId(name)}-error` : undefined}
@@ -69,17 +79,17 @@ export const TextField = ({
   </FieldShell>
 );
 
-type SelectFieldProps = StepProps & {
-  name: StringField;
+type SelectFieldProps<F> = FormProps<F> & {
+  name: StringField<F>;
   label: string;
   options: Option[];
   placeholder?: string;
-  hint?: string;
+  hint?: ReactNode;
   className?: string;
   autoComplete?: string;
 };
 
-export const SelectField = ({
+export const SelectField = <F,>({
   form,
   errors,
   update,
@@ -90,14 +100,14 @@ export const SelectField = ({
   hint,
   className,
   autoComplete,
-}: SelectFieldProps) => (
+}: SelectFieldProps<F>) => (
   <FieldShell name={name} label={label} hint={hint} error={errors[name]} className={className}>
     <select
       id={fieldId(name)}
       name={name}
-      value={form[name]}
+      value={String(form[name])}
       autoComplete={autoComplete}
-      onChange={(event) => update(name, event.target.value as never)}
+      onChange={(event) => update(name, event.target.value as F[typeof name])}
       aria-invalid={Boolean(errors[name])}
       aria-describedby={errors[name] ? `${fieldId(name)}-error` : undefined}
     >
@@ -113,15 +123,25 @@ export const SelectField = ({
   </FieldShell>
 );
 
-type ChoiceFieldProps = StepProps & {
-  name: StringField;
-  label: string;
+type ChoiceFieldProps<F> = FormProps<F> & {
+  name: StringField<F>;
+  label: ReactNode;
   options: Option[];
+  hint?: ReactNode;
   className?: string;
 };
 
 /** Single-choice pills (radio group). */
-export const ChoiceField = ({ form, errors, update, name, label, options, className }: ChoiceFieldProps) => (
+export const ChoiceField = <F,>({
+  form,
+  errors,
+  update,
+  name,
+  label,
+  options,
+  hint,
+  className,
+}: ChoiceFieldProps<F>) => (
   <fieldset className={`onboarding-fieldset ${className ?? ""}`} aria-invalid={Boolean(errors[name])}>
     <legend>{label}</legend>
     <div className="onboarding-chips" role="radiogroup">
@@ -132,29 +152,77 @@ export const ChoiceField = ({ form, errors, update, name, label, options, classN
             name={name}
             value={option.value}
             checked={form[name] === option.value}
-            onChange={() => update(name, option.value as never)}
+            onChange={() => update(name, option.value as F[typeof name])}
           />
           {option.label}
         </label>
       ))}
     </div>
-    {errors[name] && <small role="alert">{errors[name]}</small>}
+    {errors[name] ? <small role="alert">{errors[name]}</small> : hint && <small className="hint">{hint}</small>}
   </fieldset>
 );
 
-type CheckboxFieldProps = StepProps & {
-  name: BooleanField;
+type MultiChoiceFieldProps<F> = FormProps<F> & {
+  name: StringListField<F>;
+  label: ReactNode;
+  options: Option[];
+  hint?: ReactNode;
+  className?: string;
+};
+
+/** Multiple-choice pills (checkbox group) for a string[] field. */
+export const MultiChoiceField = <F,>({
+  form,
+  errors,
+  update,
+  name,
+  label,
+  options,
+  hint,
+  className,
+}: MultiChoiceFieldProps<F>) => {
+  const selected = form[name] as string[];
+  const toggle = (value: string) =>
+    update(
+      name,
+      (selected.includes(value)
+        ? selected.filter((item) => item !== value)
+        : [...selected, value]) as F[typeof name],
+    );
+
+  return (
+    <fieldset className={`onboarding-fieldset ${className ?? ""}`} aria-invalid={Boolean(errors[name])}>
+      <legend>{label}</legend>
+      <div className="onboarding-chips">
+        {options.map((option) => (
+          <label key={option.value} className={selected.includes(option.value) ? "selected" : ""}>
+            <input
+              type="checkbox"
+              checked={selected.includes(option.value)}
+              onChange={() => toggle(option.value)}
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+      {errors[name] ? <small role="alert">{errors[name]}</small> : hint && <small className="hint">{hint}</small>}
+    </fieldset>
+  );
+};
+
+type CheckboxFieldProps<F> = FormProps<F> & {
+  name: BooleanField<F>;
   children: ReactNode;
 };
 
-export const CheckboxField = ({ form, errors, update, name, children }: CheckboxFieldProps) => (
+export const CheckboxField = <F,>({ form, errors, update, name, children }: CheckboxFieldProps<F>) => (
   <div className="onboarding-check-wrap">
     <label className="onboarding-check">
       <input
         type="checkbox"
         name={name}
-        checked={form[name]}
-        onChange={(event) => update(name, event.target.checked)}
+        checked={Boolean(form[name])}
+        onChange={(event) => update(name, event.target.checked as F[typeof name])}
         aria-invalid={Boolean(errors[name])}
       />
       <span>{children}</span>
@@ -163,14 +231,14 @@ export const CheckboxField = ({ form, errors, update, name, children }: Checkbox
   </div>
 );
 
-type YesNoFieldProps = StepProps & {
-  name: BooleanField;
+type YesNoFieldProps<F> = FormProps<F> & {
+  name: BooleanField<F>;
   question: ReactNode;
   children?: ReactNode;
 };
 
 /** A yes/no question that reveals follow-up fields when answered yes. */
-export const YesNoField = ({ form, update, name, question, children }: YesNoFieldProps) => (
+export const YesNoField = <F,>({ form, update, name, question, children }: YesNoFieldProps<F>) => (
   <div className="onboarding-question">
     <div className="onboarding-question-row">
       <p>{question}</p>
@@ -181,13 +249,13 @@ export const YesNoField = ({ form, update, name, question, children }: YesNoFiel
               type="radio"
               name={name}
               checked={form[name] === value}
-              onChange={() => update(name, value)}
+              onChange={() => update(name, value as F[typeof name])}
             />
             {value ? "Yes" : "No"}
           </label>
         ))}
       </div>
     </div>
-    {form[name] && children && <div className="onboarding-followup">{children}</div>}
+    {Boolean(form[name]) && children && <div className="onboarding-followup">{children}</div>}
   </div>
 );

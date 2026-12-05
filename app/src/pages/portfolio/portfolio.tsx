@@ -24,6 +24,7 @@ import {
 import NotAuthenticated from "../no-auth/not-authenticated";
 import { PortfolioAssetsTable } from "../../components/portfolio/portfolio-assets-table";
 import { PortfolioPerformance } from "../../components/portfolio/portfolio-performance";
+import { PlanBanner } from "../plan/plan-banner";
 import "./portfolio.css";
 import "./portfolio-table.css";
 import "./portfolio-asset-link.css";
@@ -184,6 +185,7 @@ export default function Portfolio() {
           </Button>
         </div>
       </div>
+      <PlanBanner accountId={account.id} />
       <section
         className="portfolio-summary-grid"
         aria-label="Portfolio summary"

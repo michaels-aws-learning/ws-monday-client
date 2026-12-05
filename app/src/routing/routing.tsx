@@ -6,6 +6,7 @@ import ChartPopup from "../pages/markets/chart-popup";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Portfolio from "../pages/portfolio/portfolio";
 import PositionDetail from "../pages/portfolio/position-detail";
+import InvestmentPlan from "../pages/plan/plan";
 import Watchlist from "../pages/watchlist/watchlist";
 import Activity from "../pages/activity/activity";
 import Account from "../pages/account/account";
@@ -40,6 +41,7 @@ export const Routing = () => {
             </UserProtectedRoute>
           }
         />
+        <Route path="/portfolio/plan" element={<UserProtectedRoute><InvestmentPlan /></UserProtectedRoute>} />
         <Route path="/portfolio/:symbol" element={<UserProtectedRoute><PositionDetail /></UserProtectedRoute>} />
       </Routes>
     </>

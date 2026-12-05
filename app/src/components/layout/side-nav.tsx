@@ -1,7 +1,7 @@
-import { ChevronRight, Clock3, Eye, LayoutGrid, LogOut, MoreHorizontal, Newspaper, Settings2, SlidersHorizontal, TrendingUp, UserRound, WalletCards } from "lucide-react";
+import { ChevronRight, Clock3, Eye, LayoutGrid, LogOut, MoreHorizontal, Newspaper, Settings2, SlidersHorizontal, Target, TrendingUp, UserRound, WalletCards } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../ui/button";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useGetTradingAccountQuery, useGetWatchlistQuery, useGetWatchlistsQuery } from "../../redux/api/broker-api";
 import { useBrokerAccount } from "../../redux/api/use-broker-account";
 import { AddFundsSheet } from "../funding/add-funds-sheet";
@@ -14,6 +14,9 @@ const navClass = ({ isActive }: { isActive: boolean }) => `nav-item${isActive ? 
 
 export const SideNav = ({ user, onLogout }: SideNavProps) => {
     const { account, accountId } = useBrokerAccount();
+    const { pathname } = useLocation();
+    // Portfolio stays highlighted on position pages; the plan has its own entry.
+    const isPortfolio = pathname.startsWith("/portfolio") && !pathname.startsWith("/portfolio/plan");
     const { data: tradingAccount } = useGetTradingAccountQuery(accountId ?? "", { skip: !accountId });
     const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
     const availableToInvest = tradingAccount?.buying_power ?? tradingAccount?.cash;
@@ -37,7 +40,8 @@ export const SideNav = ({ user, onLogout }: SideNavProps) => {
                 <p className="nav-label">Workspace</p>
                 <NavLink to="/" className={navClass} end><LayoutGrid /> Overview</NavLink>
                 <NavLink to="/watchlist" className={navClass}><Eye /> Watchlist {watchlistCount > 0 && <span className="nav-count" aria-label={`${watchlistCount} assets`}>{watchlistCount}</span>}</NavLink>
-                <NavLink to="/portfolio" className={navClass}><WalletCards /> Portfolio</NavLink>
+                <NavLink to="/portfolio" className={() => navClass({ isActive: isPortfolio })}><WalletCards /> Portfolio</NavLink>
+                <NavLink to="/portfolio/plan" className={navClass}><Target /> Plan</NavLink>
                 <NavLink to="/activity" className={navClass}><Clock3 /> Activity</NavLink>
                 <NavLink to="/account" className={navClass}><UserRound /> Account</NavLink>
                 <p className="nav-label nav-spaced">Tools</p>
